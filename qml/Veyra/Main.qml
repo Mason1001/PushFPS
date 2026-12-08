@@ -37,7 +37,9 @@ Window {
     flags: Qt.Window | Qt.FramelessWindowHint
            | (veyra.passthroughActive ? Qt.WindowTransparentForInput : 0)
            | (veyra.gameInputActive ? Qt.WindowDoesNotAcceptFocus : 0)
-    title: veyra.appName + " " + veyra.version
+    // A fixed title (no version): VI Translator finds this window by its title, and a title that
+    // changed with every update broke its source and overlay settings after each release.
+    title: veyra.appName
 
     // Page ids match the prototype's PAGES keys so a design screenshot and an
     // app screenshot can be compared under the same name.
