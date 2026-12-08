@@ -603,14 +603,15 @@ VPage {
                 columnSpacing: 6
                 rowSpacing: 2
                 VButton {
-                    objectName: "home-playlist"
+                    objectName: "home-translator"
                     Layout.maximumWidth: root.threePane ? groupC.width : Number.POSITIVE_INFINITY   // (a long label elides in the pane)
                     ghost: true
-                    text: qsTr("播放列表 · 导入文件夹"); iconName: "list"
-                    onClicked: veyra.showPlaylist()
+                    text: qsTr("翻译 · VI Translator"); iconName: "list"
+                    onClicked: veyra.pushStartTranslator(true)
                 }
                 Rectangle { visible: !root.threePane; implicitWidth: 1; implicitHeight: 14; color: Theme.stroke2 }
                 VButton {
+                    visible: false   // Mason's build: no network playback
                     objectName: "home-network"
                     Layout.maximumWidth: root.threePane ? groupC.width : Number.POSITIVE_INFINITY
                     ghost: true

@@ -61,6 +61,7 @@ VPage {
     readonly property var sections: [
         { id: "look",   label: qsTr("外观"), icon: "palette" },
         { id: "window", label: qsTr("启动与窗口"), icon: "appwin" },
+        { id: "translator", label: qsTr("翻译"), icon: "list" },
         { id: "play",   label: qsTr("播放", "section"), icon: "play" },
         { id: "rec",    label: qsTr("录制", "section"), icon: "video" },
         { id: "audio",  label: qsTr("音频"), icon: "vol" },
@@ -1857,6 +1858,56 @@ VPage {
                             font.family: Theme.fontUi
                             font.pixelSize: Theme.fsSmall
                             wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
+                // --- 翻译 (VI Translator beside PushFPS; bridge/PushTranslator.cpp) ---------------
+                ColumnLayout {
+                    id: secTranslator
+                    objectName: "set-translator"
+                    Layout.fillWidth: true
+                    spacing: 12
+                    visible: root.section === "translator"
+                    property int revision: 0
+                    Connections { target: veyra; function onPushTranslatorChanged() { secTranslator.revision++ } }
+                    VH1 { text: qsTr("翻译") }
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("VI Translator 与 PushFPS 一起运行：它的设置和功能保持原样。在它的“来源”和“叠加窗口”里选择 PushFPS 窗口。")
+                        color: Theme.t2
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsBody
+                        wrapMode: Text.WordWrap
+                    }
+                    VGroup {
+                        VRow {
+                            label: qsTr("VI Translator 程序")
+                            hint: { secTranslator.revision; const p = veyra.pushTranslatorPath(); return p.length > 0 ? p : qsTr("未找到：请选择 vi-translator-windows-x64.exe") }
+                            VButton {
+                                objectName: "set-translator-pick"
+                                text: qsTr("选择…")
+                                onClicked: veyra.pushPickTranslator()
+                            }
+                        }
+                        VRow {
+                            label: qsTr("随 PushFPS 启动")
+                            hint: qsTr("打开 PushFPS 时启动 VI Translator，关闭 PushFPS 时一起关闭")
+                            VSwitch {
+                                objectName: "set-translator-auto"
+                                checked: { secTranslator.revision; return veyra.pushTranslatorAutoStart() }
+                                onToggled: checked => veyra.setPushTranslatorAutoStart(checked)
+                            }
+                        }
+                        VRow {
+                            label: qsTr("打开 VI Translator")
+                            hint: qsTr("已在运行时把它的窗口带到前面")
+                            VButton {
+                                objectName: "set-translator-open"
+                                primary: true
+                                text: qsTr("打开")
+                                onClicked: veyra.pushStartTranslator(true)
+                            }
                         }
                     }
                 }

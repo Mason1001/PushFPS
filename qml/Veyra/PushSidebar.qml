@@ -25,16 +25,14 @@ Rectangle {
     property var entries: [
         { id: "home",  icon: "home",     label: qsTr("首页") },
         { id: "pro",   icon: "sliders",  label: qsTr("专业模式") },
-        { id: "live",  icon: "cast",     label: qsTr("直播模式") },
-        { id: "watch", icon: "play",     label: qsTr("视频播放模式") },
-        { id: "exp",   icon: "upload",   label: qsTr("导出") },
         { id: "min",   icon: "tv",       label: qsTr("极简") },
         { id: "set",   icon: "settings", label: qsTr("设置") }
     ]
 
     // PushFPS 4.7: Native mode, right after the home page, only while PushFPS Native is installed (Main.qml).
     property bool nativeShown: false
-    readonly property var shownEntries: nav.nativeShown && nav.entries.length > 0
+    // Mason's build: no Native mode (PC games), streaming mode, video player or export pages.
+    readonly property var shownEntries: false && nav.nativeShown && nav.entries.length > 0
         ? [nav.entries[0], { id: "native", icon: "monitor", label: qsTr("Native 模式") }].concat(nav.entries.slice(1))
         : nav.entries
 

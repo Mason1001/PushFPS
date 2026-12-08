@@ -42,13 +42,10 @@ Item {
     // --- page definitions (order and tooltips from core.js) ---------------
     // PushFPS 4.7: Native mode, only while PushFPS Native is installed (Main.qml sets nativeShown).
     property bool nativeShown: false
-    readonly property var items: nativeShown ? baseItems.slice(0, baseItems.length - 1).concat([{ id: "native", icon: "monitor", tip: qsTr("Native 模式") }, baseItems[baseItems.length - 1]]) : baseItems
+    readonly property var items: false && nativeShown ? baseItems.slice(0, baseItems.length - 1).concat([{ id: "native", icon: "monitor", tip: qsTr("Native 模式") }, baseItems[baseItems.length - 1]]) : baseItems
     readonly property var baseItems: [
         { id: "min",   icon: "tv", tip: qsTr("极简") },
         { id: "pro",   icon: "sliders", tip: qsTr("专业模式") },
-        { id: "live",  icon: "cast", tip: qsTr("直播模式") },
-        { id: "watch", icon: "play", tip: qsTr("视频播放模式") },
-        { id: "exp",   icon: "upload", tip: qsTr("导出") },
         { id: "set",   icon: "settings", tip: qsTr("设置") }
     ]
 

@@ -91,7 +91,7 @@ Item {
         // Every mode by name, always on screen; the palette at the bottom.
         function test_navigation_lists_every_mode_by_name() {
             nav.visible = true
-            const ids = ["home", "pro", "live", "watch", "exp", "min", "set"]
+            const ids = ["home", "pro", "min", "set"]
             compare(nav.entries.length, ids.length)
             for (let i = 0; i < ids.length; ++i) {
                 compare(nav.entries[i].id, ids[i])
@@ -107,8 +107,8 @@ Item {
                 const above = control(nav, "pushfps-nav-" + ids[i - 1]), below = control(nav, "pushfps-nav-" + ids[i])
                 verify(below.mapToItem(nav, 0, 0).y >= above.mapToItem(nav, 0, 0).y + above.height, ids[i] + " stands under " + ids[i - 1])
             }
-            nav.currentPage = "live"
-            verify(control(nav, "pushfps-nav-live").current && !control(nav, "pushfps-nav-home").current)
+            nav.currentPage = "min"
+            verify(control(nav, "pushfps-nav-min").current && !control(nav, "pushfps-nav-home").current)
             compare(palettes.count, 0)
             const palette = control(nav, "pushfps-nav-appearance")
             verify(palette.mapToItem(nav, 0, 0).y > control(nav, "pushfps-nav-set").mapToItem(nav, 0, 0).y + 100, "the palette stands at the bottom")

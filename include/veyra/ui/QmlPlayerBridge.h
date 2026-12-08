@@ -1630,6 +1630,15 @@ public:
     // "image://push-source/<id>/<serial>" shows the source live (ui/PushSourceImageProvider.h).
     Q_INVOKABLE int pushSourceSerial(const QString& id);
     Q_INVOKABLE QString pushPickImage();
+    // VI Translator beside PushFPS (Mason's build, bridge/PushTranslator.cpp): a separate program that PushFPS
+    // starts with itself, brings to the front and closes when it closes; nothing of it is changed.
+    Q_INVOKABLE QString pushTranslatorPath();
+    Q_INVOKABLE QString pushPickTranslator();
+    Q_INVOKABLE bool pushTranslatorAutoStart() const;
+    Q_INVOKABLE void setPushTranslatorAutoStart(bool on);
+    Q_INVOKABLE bool pushTranslatorRunning() const;
+    Q_INVOKABLE bool pushStartTranslator(bool bringToFront = true);
+    Q_INVOKABLE void pushStopTranslator();
     // Streaming mode sources (engine/PushLayerSources.h): webcams, windows and video files a scene
     // adds. pushSetSceneSources([{id, kind: "camera"|"window"|"media", target, mirror, loop,
     // shape: "rect"|"round"|"circle", corner: "tl"|"tr"|"bl"|"br"|"c"|"custom" (+ x, y), size: 0.05..1, margin, cropL/T/R/B}]).
@@ -1774,6 +1783,7 @@ signals:
     // User-facing notices the UI shows as a transient message: a rejected
     // chain edit, an export that finished, a failed open.
     void notice(const QString& text, bool isError);
+    void pushTranslatorChanged();
     // A presentation-hooking overlay appeared in a run whose interface draws on the GPU
     // ("rtss": its OSD is kept out of this process; "nvidia": NVIDIA's in-game overlay and
     // "gamepp": GamePP, which cannot be kept out); a restart draws the interface in software.

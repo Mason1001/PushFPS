@@ -1971,6 +1971,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
     src/ui/PushNativeMode.cpp include/veyra/ui/PushNativeMode.h
     src/ui/bridge/PushOcr.cpp
     src/ui/bridge/PushStudio.cpp
+    src/ui/bridge/PushTranslator.cpp
     src/ui/bridge/PushFrameInput.cpp
     src/ui/bridge/PushLatencyTest.cpp
     src/ui/NvidiaVrrProfileController.cpp

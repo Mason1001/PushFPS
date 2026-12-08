@@ -1192,7 +1192,6 @@ Window {
     Shortcut { sequence: "Down"; enabled: !dialogs.captureGuideOpen; onActivated: veyra.volume = Math.max(0, veyra.volume - 0.05) }
     Shortcut { sequence: "Ctrl+O"; onActivated: veyra.openFileDialog() }
     Shortcut { sequence: "Ctrl+U"; onActivated: veyra.openNetworkDialog() }
-    Shortcut { sequence: "Ctrl+E"; onActivated: root.page = "exp" }
     Shortcut {
         sequence: veyra.shortcuts.lock
         enabled: root.fullscreen
@@ -1473,6 +1472,8 @@ Window {
     }
     Component.onCompleted: {
         if (root.test.noUpdateCheck !== true) veyra.updates.startAutomaticCheck()
+        // VI Translator starts with PushFPS (Settings → Translation); not in test runs.
+        if (root.test.noUpdateCheck !== true && veyra.pushTranslatorAutoStart()) veyra.pushStartTranslator(false)
         // --lang <code>: screenshots in another language (saved in that run's own --data-dir).
         if (root.test.lang !== undefined) veyra.setPreference("language", root.test.lang)
         if (root.test.prefs !== undefined) {
