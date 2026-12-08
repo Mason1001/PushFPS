@@ -394,6 +394,17 @@ QtObject {
     function pushSetCardMute(muted) { cardMute = muted === true }
     property string pickedImage: ""
     function pushPickImage() { return pickedImage }
+    // VI Translator beside PushFPS (Mason's build, bridge/PushTranslator.cpp).
+    signal pushTranslatorChanged()
+    property bool translatorAuto: true
+    property int translatorStarts: 0
+    function pushTranslatorPath() { return "" }
+    function pushPickTranslator() { return "" }
+    function pushTranslatorAutoStart() { return translatorAuto }
+    function setPushTranslatorAutoStart(on) { translatorAuto = on === true; pushTranslatorChanged() }
+    function pushTranslatorRunning() { return false }
+    function pushStartTranslator(front) { translatorStarts++; return true }
+    function pushStopTranslator() {}
     // Streaming mode sources (webcam, window, video file).
     property var cameras: [{id: "cam1", name: "USB Webcam"}]
     property var windowList: [{id: "4242", name: "Chat - Browser"}]

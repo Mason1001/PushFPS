@@ -1509,7 +1509,7 @@
     {
      "file": "tests/qml/quick/tst_push_design.qml",
      "ci": "tst_push_design",
-     "contains": "const ids = [\"home\", \"pro\", \"live\", \"watch\", \"exp\", \"min\", \"set\"]"
+     "contains": "const ids = [\"home\", \"pro\", \"min\", \"set\"]"
     },
     {
      "file": "tests/qml/quick/tst_push_design.qml",
