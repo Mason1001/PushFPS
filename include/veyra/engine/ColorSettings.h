@@ -122,7 +122,8 @@ struct ColorSettings {
 
     std::string validate()const{
         const auto unit=[](float v){return std::isfinite(v)&&v>=-100.0f&&v<=100.0f;};
-        for(float v:{temperature,tint,contrast,highlights,shadows,whites,blacks,texture,clarity,dehaze,vibrance,saturation,
+        for(float v:{texture,clarity})if(!std::isfinite(v)||v<-100.0f||v>200.0f)return "colour detail out of range";
+        for(float v:{temperature,tint,contrast,highlights,shadows,whites,blacks,dehaze,vibrance,saturation,
                      paramHighlights,paramLights,paramDarks,paramShadows,splitHighlights,splitMidtones,splitShadows,
                      gradingBalance,calibrationShadowTint})if(!unit(v))return "colour slider out of range";
         for(float v:{exposure})if(!std::isfinite(v)||v<-5.0f||v>5.0f)return "colour exposure out of range";

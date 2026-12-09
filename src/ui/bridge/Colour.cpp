@@ -80,8 +80,10 @@ const ColourParam kColourParams[] = {
     {"shadows",       "阴影",          "亮",      -100,   100,   1},
     {"whites",        "白色",          "亮",      -100,   100,   1},
     {"blacks",        "黑色",          "亮",      -100,   100,   1},
-    {"texture",       "纹理",          "效果",    -100,   100,   1},
-    {"clarity",       "清晰度",        "效果",    -100,   100,   1},
+    // Mason's build: texture and clarity go to 200 % for a soft console picture (the shader
+    // still limits a pixel's change to 1.5 stops, so an edge cannot ring into a halo).
+    {"texture",       "纹理",          "效果",    -100,   200,   1},
+    {"clarity",       "清晰度",        "效果",    -100,   200,   1},
     {"dehaze",        "去朦胧",        "效果",    -100,   100,   1},
     {"temperature",   "色温（相对）",  "颜色",    -100,   100,   1},
     {"tint",          "色调",          "颜色",    -100,   100,   1},

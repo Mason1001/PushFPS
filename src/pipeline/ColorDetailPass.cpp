@@ -106,7 +106,7 @@ bool ColorDetailPass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker
     const float ring = float(std::max(1u, (height_ + 540u) / 1080u)) * 2.0f;
     const float apply[12] = {std::bit_cast<float>(width_), std::bit_cast<float>(height_),
         std::bit_cast<float>(lowWidth_), std::bit_cast<float>(lowHeight_), float(block_), workingToScene,
-        std::clamp(settings.texture / 100.0f, -1.0f, 1.0f), std::clamp(settings.clarity / 100.0f, -1.0f, 1.0f),
+        std::clamp(settings.texture / 100.0f, -1.0f, 2.0f), std::clamp(settings.clarity / 100.0f, -1.0f, 2.0f),
         std::clamp(settings.dehaze / 100.0f, -1.0f, 1.0f), ring, 0, 0};
     apply_.bind(list, apply, gpuHandleOf(apply_, 0).ptr, gpuHandleOf(apply_, 2).ptr);
     list->Dispatch((width_ + 15) / 16, (height_ + 15) / 16, 1);
