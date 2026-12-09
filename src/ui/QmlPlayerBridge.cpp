@@ -242,6 +242,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     applyPushMix();   // PushFPS streaming mode mixer (PushStudio.cpp)
     engine::setPushLiveCanvas(pushCanvas(0));   // PushFPS layout (Recording.cpp)
     applyPreference(QStringLiteral("nisSharpness"));
+    applyPreference(QStringLiteral("pushSharpen"));
     applyPreference(QStringLiteral("pushAmbientFill"));
     applyPreference(QStringLiteral("pushSharpScaling"));
     applyPreference(QStringLiteral("pushCompareSwap"));

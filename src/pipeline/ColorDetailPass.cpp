@@ -61,9 +61,9 @@ bool ColorDetailPass::prepare(ID3D12Device* device, ID3D12Resource* target)
 }
 
 bool ColorDetailPass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker, ID3D12Resource* target,
-                          const engine::ColorSettings& settings, bool hdrWorking)
+                          const engine::ColorSettings& settings, bool hdrWorking, float sharpen)
 {
-    if (!wanted(settings) || !list || !target || failed_) return true;
+    if (!wanted(settings, sharpen) || !list || !target || failed_) return true;
     ComPtr<ID3D12Device> device;
     if (FAILED(list->GetDevice(IID_PPV_ARGS(&device))) || !prepare(device.Get(), target)) {
         // The grade itself is already written; the picture continues without the effects.
@@ -107,7 +107,7 @@ bool ColorDetailPass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker
     const float apply[12] = {std::bit_cast<float>(width_), std::bit_cast<float>(height_),
         std::bit_cast<float>(lowWidth_), std::bit_cast<float>(lowHeight_), float(block_), workingToScene,
         std::clamp(settings.texture / 100.0f, -1.0f, 2.0f), std::clamp(settings.clarity / 100.0f, -1.0f, 2.0f),
-        std::clamp(settings.dehaze / 100.0f, -1.0f, 1.0f), ring, 0, 0};
+        std::clamp(settings.dehaze / 100.0f, -1.0f, 1.0f), ring, std::clamp(sharpen, 0.0f, 2.0f), 0};
     apply_.bind(list, apply, gpuHandleOf(apply_, 0).ptr, gpuHandleOf(apply_, 2).ptr);
     list->Dispatch((width_ + 15) / 16, (height_ + 15) / 16, 1);
     tracker.uavBarrier(list, target);

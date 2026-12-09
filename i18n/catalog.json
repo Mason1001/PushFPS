@@ -61583,6 +61583,24 @@
    "ru": "Недействительное имя канала ввода кадра"
   },
   {
+   "zh": "画面锐化",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "畫面銳化",
+   "en": "Picture sharpening",
+   "ja": "画面シャープ化",
+   "ko": "화면 선명도",
+   "nl": "Beeldverscherping",
+   "de": "Bildschärfe",
+   "es": "Nitidez de imagen",
+   "fr": "Netteté de l'image",
+   "it": "Nitidezza immagine",
+   "pt-BR": "Nitidez da imagem",
+   "tr": "Görüntü keskinliği",
+   "ar": "حدّة الصورة",
+   "pl": "Wyostrzanie obrazu",
+   "ru": "Резкость изображения"
+  },
+  {
    "zh": "画面风格",
    "src": "qml/PushPicture.qml",
    "zh-TW": "畫面風格",
@@ -71087,6 +71105,24 @@
    "ar": "إجعل المضيف يتحول إلى حل المجرى",
    "pl": "Mieć przełącznik hosta do rozdzielczości strumienia",
    "ru": "Пусть хост переключится на разрешение потока"
+  },
+  {
+   "zh": "让主机画面里发软的细节更清楚：只加强细小的边缘，本来就很锐的边缘几乎不动，不会出现白边。100 已经很明显，200 是最强。几乎不占显卡",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "讓主機畫面裡發軟的細節更清楚：只加強細小的邊緣，本來就很銳的邊緣幾乎不動，不會出現白邊。100 已經很明顯，200 是最強。幾乎不佔顯示卡",
+   "en": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "ja": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "ko": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "nl": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "de": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "es": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "fr": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "it": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "pt-BR": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "tr": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "ar": "يوضّح التفاصيل الناعمة في صورة الجهاز: يقوّي الحواف الدقيقة فقط، والحواف الحادة أصلاً ما يلمسها تقريباً، وما تطلع حواف بيضاء. 100 واضح، و200 أقوى شي. ما يكاد يستهلك من كرت الشاشة",
+   "pl": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing",
+   "ru": "Makes soft detail in the console picture clearer: only fine edges are strengthened, edges that are already sharp are left almost alone, and no white outlines appear. 100 is already clearly visible, 200 is the strongest. It costs the graphics card almost nothing"
   },
   {
    "zh": "让大声和小声更接近，喊叫不爆音、轻声也听得清（3:1，-18 dB 起）",
@@ -80609,6 +80645,24 @@
    "ar": "زيادة الحدة",
    "pl": "Wyostrzanie",
    "ru": "Резкость"
+  },
+  {
+   "zh": "锐化 %1%",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "銳化 %1%",
+   "en": "Sharpening %1%",
+   "ja": "シャープ %1%",
+   "ko": "선명도 %1%",
+   "nl": "Verscherping %1%",
+   "de": "Schärfe %1%",
+   "es": "Nitidez %1%",
+   "fr": "Netteté %1%",
+   "it": "Nitidezza %1%",
+   "pt-BR": "Nitidez %1%",
+   "tr": "Keskinlik %1%",
+   "ar": "الحدّة %1%",
+   "pl": "Wyostrzanie %1%",
+   "ru": "Резкость %1%"
   },
   {
    "zh": "锐度",

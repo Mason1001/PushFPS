@@ -535,6 +535,17 @@ VGroup {
         if (quick.upscaleGains) return qsTr("画面是 %1p，屏幕是 %2p：开启后全屏更清晰").arg(Number(veyra.sourceHeight || 0)).arg(quick.screenHigh)
         return qsTr("放大到屏幕分辨率")
     }
+    // PushFPS fine sharpening (pref pushSharpen, 0..200 %; pipeline/PushSharpen.h). It runs in the
+    // colour grade's detail pass, so turning it on also turns the colour grade on (neutral unless set).
+    readonly property int sharpen: {
+        const v = Number((veyra.preferences || {}).pushSharpen)
+        return isFinite(v) && v >= 0 && v <= 200 ? Math.round(v) : 0
+    }
+    function setSharpen(v) {
+        const value = Math.round(Math.max(0, Math.min(200, Number(v) || 0)))
+        if (value > 0 && veyra.colorEnabled === false) veyra.colorEnabled = true
+        veyra.setPreference("pushSharpen", value)
+    }
     function setUpscale(on) {
         if (on) {
             const id = Upscale.method(veyra.srBackendChoices, quick.upscaleNow)
@@ -1764,6 +1775,23 @@ VGroup {
                 opacity: enabled ? 1 : 0.4
                 checked: quick.upscaleOn
                 onToggled: checked => quick.setUpscale(checked)
+            }
+        }
+        VRow {
+            objectName: "pushfps-sharpen-row"
+            label: qsTr("画面锐化")
+            help: qsTr("让主机画面里发软的细节更清楚：只加强细小的边缘，本来就很锐的边缘几乎不动，不会出现白边。100 已经很明显，200 是最强。几乎不占显卡")
+            hint: quick.sharpen > 0 ? qsTr("锐化 %1%").arg(quick.sharpen) : qsTr("关闭")
+            value: quick.sharpen + "%"
+            VSlider {
+                objectName: "pushfps-sharpen"
+                implicitWidth: 150
+                from: 0; to: 200; stepSize: 5
+                valueFromModel: true
+                value: quick.sharpen
+                resettable: true; defaultValue: 0
+                live: false
+                onMoved: v => quick.setSharpen(v)
             }
         }
         VRow {

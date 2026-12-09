@@ -2,13 +2,15 @@
 //   纹理 texture  - fine detail: log luminance against an 8-tap ring a few pixels wide;
 //   清晰度 clarity - midtone local contrast against the blurred block base;
 //   去朦胧 dehaze  - dark-channel haze removal (positive) or a uniform veil (negative).
+//   PushFPS sharpen - one-pixel adaptive sharpening (pipeline/PushSharpen.h), kept
+//                    inside its 3 x 3 neighbourhood's range so it cannot halo.
 // Detail is changed as a luminance ratio, so hue and saturation of each pixel stay;
 // the step is limited to 1.5 stops so a hard edge cannot ring into a black or
 // white halo. Values are scene-referred (1.0 = SDR white) inside the shader.
 cbuffer Params : register(b0) {
     uint width; uint height; uint lowWidth; uint lowHeight;
     float block; float workingToScene; float textureAmount; float clarityAmount;
-    float dehazeAmount; float ringRadius; float pad0; float pad1;
+    float dehazeAmount; float ringRadius; float sharpenAmount; float pad1;
 };
 Texture2D<float4> source : register(t0);
 Texture2D<float4> low : register(t1);
@@ -48,6 +50,32 @@ void main(uint3 id : SV_DispatchThreadID) {
         [unroll] for (int k = 0; k < 8; ++k)
             ring += logLuma(source[clamp(int2(id.xy) + taps[k], int2(0, 0), hi)].rgb * workingToScene);
         delta += textureAmount * 0.9 * (lum - ring / 8.0);
+    }
+    float lo = lum, hi = lum;
+    [branch] if (sharpenAmount > 0.0) {
+        // 3 x 3 in log luminance: the cross weighs more than the corners (a small
+        // Gaussian), so the detail is the picture minus a one-pixel blur.
+        const int2 last = int2(width - 1, height - 1);
+        float sides = 0.0, corner = 0.0;
+        [unroll] for (int dy = -1; dy <= 1; ++dy) {
+            [unroll] for (int dx = -1; dx <= 1; ++dx) {
+                if (dx == 0 && dy == 0) continue;
+                const float v = logLuma(source[clamp(int2(id.xy) + int2(dx, dy), int2(0, 0), last)].rgb * workingToScene);
+                lo = min(lo, v); hi = max(hi, v);
+                if (dx == 0 || dy == 0) sides += v; else corner += v;
+            }
+        }
+        const float blur = (4.0 * lum + 2.0 * sides + corner) / 16.0;
+        // Adaptive: a soft detail (small range) gets the full amount, a hard edge
+        // (two stops or more across three pixels) almost none.
+        const float range = hi - lo;
+        // A nearly flat place is mostly capture noise: it is left alone too.
+        const float gain = sharpenAmount * 1.6 * (1.0 - smoothstep(0.15, 2.0, range)) * smoothstep(0.02, 0.10, range);
+        // Never darker than the darkest neighbour nor brighter than the brightest,
+        // plus a sixteenth of the range: no halo.
+        const float margin = range * 0.0625;
+        const float sharp = clamp(lum + gain * (lum - blur), lo - margin, hi + margin);
+        delta += sharp - lum;
     }
     float4 base = 0.0;
     [branch] if (clarityAmount != 0.0 || dehazeAmount > 0.0)

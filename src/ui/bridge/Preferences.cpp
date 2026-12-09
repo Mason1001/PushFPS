@@ -14,6 +14,7 @@
 #include "veyra/pipeline/PushHudStill.h"
 #include "veyra/pipeline/PushOverlay.h"
 #include "veyra/pipeline/NisSettings.h"
+#include "veyra/pipeline/PushSharpen.h"
 #include "veyra/pipeline/PushEnhanceShape.h"
 #include "veyra/pushflow/PushFlow2.h"
 #include "veyra/engine/PushResponse.h"
@@ -253,6 +254,8 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"soundPreset", {0, 6}},
         // PushFPS NVIDIA Image Scaling sharpness in percent (pipeline::setNisSharpness).
         {"nisSharpness", {0, 100}},
+        // PushFPS fine sharpening of the picture in percent (pipeline::setPushSharpen), 0 = off.
+        {"pushSharpen", {0, 200}},
         // PushFPS fine-tuning of AI picture enhancement (pipeline/PushEnhanceShape.h), whole percentages:
         // how much of the change is kept in the shadows, midtones and highlights and how far hues may
         // turn (100 = as the model made it), and the soft limits on brightening and darkening (0 = none).
@@ -826,6 +829,8 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         sink::setPushAudioTrimMs(impl_->prefInt("pushAudioTrimMs", 0));   // read by the sound session; a change re-anchors it once
     else if (key == QLatin1String("nisSharpness"))
         pipeline::setNisSharpness(float(impl_->prefInt("nisSharpness", int(pipeline::kNisDefaultSharpness * 100))) / 100.0f);
+    else if (key == QLatin1String("pushSharpen"))
+        pipeline::setPushSharpen(float(impl_->prefInt("pushSharpen", 0)) / 100.0f);   // live: read by the colour detail pass each frame
     else if (key == QLatin1String("magewellLowLatency")) source::magewell::setLowLatencyPreference(impl_->prefBool("magewellLowLatency", false));
     else if (key == QLatin1String("blackmagicNativeCapture")) { if(impl_->captureListed)refreshCaptureDevices();emit captureChanged(); }
     else if (key == QLatin1String("language")) {

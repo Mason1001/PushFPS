@@ -9,6 +9,7 @@
 // views are created last. Per-frame execution uses the shared command slot
 // ring (NR evaluates on a fresh list - snippet constraint).
 #include "veyra/pipeline/NisSettings.h"
+#include "veyra/pipeline/PushSharpen.h"
 #include "veyra/pipeline/PushEnhanceShape.h"
 #include "veyra/pipeline/EnhanceGraph.h"
 #include "veyra/diagnostics/DiagnosticTrace.h"
@@ -5000,7 +5001,7 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     if(preGradeRgba_&&!colorActive_)convertInput(false,preGradeRgba_.Get(),1);
     else if(!ungradedReadyInSrc||colorActive_)convertInput(colorActive_,srcRgba_.Get(),0);
     // A failure only drops the effects (logged once); the graded picture continues.
-    if(colorActive_)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking());
+    if(colorActive_)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking(),pushSharpen());
     if(additionalColorActiveCount_){
         for(size_t i=0;i<additionalColorInstances_.size();++i)if(auto& instance=additionalColorInstances_[i]){
             // additionalColorInstances_[i] is Color parameter i+1.

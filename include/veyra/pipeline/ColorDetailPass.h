@@ -15,13 +15,15 @@ namespace veyra::pipeline {
 // switching between these modes needs no graph rebuild.
 class ColorDetailPass {
 public:
-    static bool wanted(const engine::ColorSettings& settings) {
-        return settings.enabled && (settings.texture != 0 || settings.clarity != 0 || settings.dehaze != 0);
+    // `sharpen` (PushFPS, pipeline/PushSharpen.h) is given by the main grade only, so
+    // extra colour nodes never sharpen a second time.
+    static bool wanted(const engine::ColorSettings& settings, float sharpen = 0.0f) {
+        return settings.enabled && (settings.texture != 0 || settings.clarity != 0 || settings.dehaze != 0 || sharpen > 0.0f);
     }
     // `target` is an RGBA16F texture the grade just wrote; it is read and
     // rewritten in place. `hdrWorking` selects scRGB working units.
     bool run(ID3D12GraphicsCommandList* list, StateTracker& tracker, ID3D12Resource* target,
-             const engine::ColorSettings& settings, bool hdrWorking);
+             const engine::ColorSettings& settings, bool hdrWorking, float sharpen = 0.0f);
     void close();
 
 private:
