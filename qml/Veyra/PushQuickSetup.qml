@@ -546,6 +546,29 @@ VGroup {
         if (value > 0 && veyra.colorEnabled === false) veyra.colorEnabled = true
         veyra.setPreference("pushSharpen", value)
     }
+    // One tap for GTA 6 on a PS5 through a capture card, set for a steady 60: PS5, 30 FPS game,
+    // NVIDIA VFG on Medium where the card has it (High misses the budget on mid-range cards and
+    // falls back pair by pair, which is where the dips come from), target 60, AI picture
+    // enhancement off (it alone takes half a frame or more on such cards), the smoothest latency
+    // profile, full screen on connecting and picture sharpening at 80 % unless already chosen.
+    readonly property bool gta6Applied: quick.consoleId === "ps5" && quick.baseFps === 30
+        && Number(veyra.latencyProfile || 0) === 2 && veyra.nrAnyEnabled !== true
+        && veyra.preferences.pushAutoFullscreen === true && quick.sharpen > 0
+        && veyra.fgEnabled === true && quick.currentTarget === "60"
+    function applyGta6Ps5() {
+        if (quick.consoleId !== "ps5") quick.switchConsole("ps5")
+        veyra.setPreference("pushGameFps", 30)
+        if ((veyra.fgBackendChoices || []).some(o => o && o.id === "vfg" && o.disabled !== true)) {
+            if (veyra.fgBackendName !== "vfg") veyra.fgBackendName = "vfg"
+            veyra.vfgQuality = 1
+        }
+        if (quick.fgPossible) quick.applyTarget("60", 30)
+        if (veyra.nrAnyEnabled === true) quick.setEnhancement(false)
+        veyra.latencyProfile = 2
+        veyra.setPreference("pushAutoFullscreen", true)
+        if (quick.sharpen === 0) quick.setSharpen(80)
+        veyra.logUi("push-gta6", "one tap applied vfg=" + veyra.fgBackendName + " quality=" + veyra.vfgQuality)
+    }
     function setUpscale(on) {
         if (on) {
             const id = Upscale.method(veyra.srBackendChoices, quick.upscaleNow)
@@ -1234,6 +1257,17 @@ VGroup {
                 options: quick.consoles
                 value: (quick.consoles.find(c => c.id === quick.consoleId) || quick.consoles[0]).label
                 onPicked: id => quick.switchConsole(id)
+            }
+        }
+        VRow {
+            objectName: "pushfps-gta6-row"
+            label: qsTr("GTA 6 · PS5 稳定 60")
+            help: qsTr("一键设置：PS5、游戏 30 FPS、补帧到 60、NVIDIA VFG 中等质量、关闭 AI 画质增强、最顺滑、连接时全屏、画面锐化 80%。适合中端显卡保持稳定 60")
+            hint: quick.gta6Applied ? qsTr("已应用") : qsTr("一键应用稳定 60 的设置")
+            VButton {
+                objectName: "pushfps-gta6"
+                text: quick.gta6Applied ? qsTr("已应用") : qsTr("应用")
+                onClicked: quick.applyGta6Ps5()
             }
         }
         VRow {

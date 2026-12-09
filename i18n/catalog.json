@@ -4915,6 +4915,24 @@
    "ru": "Этапы GPU · среднее за 1 с"
   },
   {
+   "zh": "GTA 6 · PS5 稳定 60",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "GTA 6 · PS5 穩定 60",
+   "en": "GTA 6 · PS5 steady 60",
+   "ja": "GTA 6 · PS5 steady 60",
+   "ko": "GTA 6 · PS5 steady 60",
+   "nl": "GTA 6 · PS5 steady 60",
+   "de": "GTA 6 · PS5 steady 60",
+   "es": "GTA 6 · PS5 steady 60",
+   "fr": "GTA 6 · PS5 steady 60",
+   "it": "GTA 6 · PS5 steady 60",
+   "pt-BR": "GTA 6 · PS5 steady 60",
+   "tr": "GTA 6 · PS5 steady 60",
+   "ar": "GTA 6 · PS5 ثابت 60",
+   "pl": "GTA 6 · PS5 steady 60",
+   "ru": "GTA 6 · PS5 steady 60"
+  },
+  {
    "zh": "GTA 6 经典布局 · GTA V",
    "src": "qml/PushKbmDialog.qml",
    "zh-TW": "GTA 6 經典配置 · GTA V",
@@ -11827,6 +11845,24 @@
    "ru": "Один кран для меньшего ожидания: генерация кадров остается, движение каждой пары картинок прорабатывается раньше, а картинка ждет меньше"
   },
   {
+   "zh": "一键应用稳定 60 的设置",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "一鍵套用穩定 60 的設定",
+   "en": "Apply the steady-60 settings in one tap",
+   "ja": "Apply the steady-60 settings in one tap",
+   "ko": "Apply the steady-60 settings in one tap",
+   "nl": "Apply the steady-60 settings in one tap",
+   "de": "Apply the steady-60 settings in one tap",
+   "es": "Apply the steady-60 settings in one tap",
+   "fr": "Apply the steady-60 settings in one tap",
+   "it": "Apply the steady-60 settings in one tap",
+   "pt-BR": "Apply the steady-60 settings in one tap",
+   "tr": "Apply the steady-60 settings in one tap",
+   "ar": "طبّق إعدادات الـ 60 الثابتة بضغطة",
+   "pl": "Apply the steady-60 settings in one tap",
+   "ru": "Apply the steady-60 settings in one tap"
+  },
+  {
    "zh": "一键打开所有不影响画质的低延迟设置：显卡只排队一帧（NVIDIA 显卡用 NVIDIA 低延迟），连接后进入全屏（绕过桌面合成，少等一次刷新），屏幕支持 G-SYNC/FreeSync 时用可变刷新同步（不撕裂、不跳帧）。补帧、AI 增强、HUD 锁定和帧节奏修复保持不变。关闭后恢复之前的设置",
    "src": "qml/PushQuickSetup.qml",
    "zh-TW": "一鍵開啟所有不影響畫質的低延遲設定：顯示卡只排隊一幀（NVIDIA 顯示卡用 NVIDIA 低延遲），連接後進入全螢幕（繞過桌面合成，少等一次刷新），螢幕支援 G-SYNC/FreeSync 時用可變刷新同步（不撕裂、不跳幀）。補幀、AI 增強、HUD 鎖定和幀節奏修復保持不變。關閉後恢復之前的設定",
@@ -11897,6 +11933,24 @@
    "ar": "جهز",
    "pl": "Ustaw",
    "ru": "Настройка"
+  },
+  {
+   "zh": "一键设置：PS5、游戏 30 FPS、补帧到 60、NVIDIA VFG 中等质量、关闭 AI 画质增强、最顺滑、连接时全屏、画面锐化 80%。适合中端显卡保持稳定 60",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "一鍵設定：PS5、遊戲 30 FPS、補幀到 60、NVIDIA VFG 中等品質、關閉 AI 畫質增強、最順滑、連線時全螢幕、畫面銳化 80%。適合中階顯示卡保持穩定 60",
+   "en": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "ja": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "ko": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "nl": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "de": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "es": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "fr": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "it": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "pt-BR": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "tr": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "ar": "ضغطة وحدة: PS5، اللعبة 30 فريم، توليد فريمات إلى 60، NVIDIA VFG متوسط، تحسين الذكاء الاصطناعي طافي، الأكثر سلاسة، ملء الشاشة عند الاتصال، حدّة الصورة 80%. يثبّت 60 على كروت الشاشة المتوسطة",
+   "pl": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards",
+   "ru": "One tap: PS5, 30 FPS game, frame generation to 60, NVIDIA VFG on Medium, AI picture enhancement off, smoothest, full screen on connecting, picture sharpening 80 %. Keeps a steady 60 on mid-range graphics cards"
   },
   {
    "zh": "一键还原",
@@ -34362,6 +34416,24 @@
    "ar": "تم تصدير إعداد الألوان المسبق",
    "pl": "Wyeksportowano preset kolorów",
    "ru": "Цветовой пресет экспортирован"
+  },
+  {
+   "zh": "已应用",
+   "src": "qml/PushQuickSetup.qml",
+   "zh-TW": "已套用",
+   "en": "Applied",
+   "ja": "Applied",
+   "ko": "Applied",
+   "nl": "Applied",
+   "de": "Applied",
+   "es": "Applied",
+   "fr": "Applied",
+   "it": "Applied",
+   "pt-BR": "Applied",
+   "tr": "Applied",
+   "ar": "مطبّق",
+   "pl": "Applied",
+   "ru": "Applied"
   },
   {
    "zh": "已应用「%1」",
