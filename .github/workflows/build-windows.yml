@@ -97,6 +97,27 @@ jobs:
           New-Item -ItemType Directory -Force $env:DEPS | Out-Null
           Write-Host "PushFPS $v"
 
+      # The runner image of December 2026 (Git for Windows 2.56) no longer has unzip in its bash. Windows'
+      # own tar reads zip files; this stands in for the one form used here: unzip -q <zip> [-d <folder>].
+      - name: unzip for bash steps
+        shell: bash
+        run: |
+          if command -v unzip >/dev/null; then echo "unzip is there"; exit 0; fi
+          mkdir -p /d/deps/bin
+          cat > /d/deps/bin/unzip <<'SH'
+          #!/bin/bash
+          set -e
+          dir=.; zip=
+          while [ $# -gt 0 ]; do
+            case "$1" in -q) ;; -d) dir="$2"; shift ;; *) zip="$1" ;; esac
+            shift
+          done
+          mkdir -p "$dir"
+          exec /c/Windows/System32/tar.exe -xf "$zip" -C "$dir"
+          SH
+          chmod +x /d/deps/bin/unzip
+          echo 'D:\deps\bin' >> "$GITHUB_PATH"
+
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
