@@ -680,6 +680,8 @@ class QmlPlayerBridge : public QObject {
     Q_PROPERTY(QVariantList colourGroups READ colourGroups NOTIFY colourParamsChanged)
     Q_PROPERTY(int selectedColourLayer READ selectedColourLayer WRITE setSelectedColourLayer NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap colourState READ colourState NOTIFY settingsChanged)
+    // PushFPS: the selected colour layer's whole grade as text, kept in console and game profiles.
+    Q_PROPERTY(QString pushColourText READ pushColourText NOTIFY settingsChanged)
     // Imported .cube files (ColorLutStore, the folder the engine resolves) and
     // the saved colour looks (ColorLookStore): a colour preset is one Color
     // node's settings, separate from the whole-chain presets.
@@ -1394,6 +1396,8 @@ public:
     int selectedColourLayer() const;
     void setSelectedColourLayer(int index);
     QVariantMap colourState() const;
+    QString pushColourText() const;
+    Q_INVOKABLE bool pushApplyColourText(const QString& text);
     Q_INVOKABLE double colourParameter(const QString& name) const;
     Q_INVOKABLE bool setColourParameter(const QString& name, double value);
     Q_INVOKABLE bool resetColourParameter(const QString& name);

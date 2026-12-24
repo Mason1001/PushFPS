@@ -343,7 +343,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    // 设置 → 外观 → 启动音乐 and the music button (Main.qml); unset = off in PushFPS.
                                    "introMusic", "exclusionOverlay",
                                    // PushFPS: on-screen latency readout, fullscreen on connect, window on top.
-                                   "pushLatencyOverlay", "pushHudStill", "pushCrosshairHold", "pushSubtitleHold", "pushVfgPerf", "pushHitchFill", "pushRecordAsk", "pushAutoFullscreen", "pushAlwaysOnTop", "pushSunset",
+                                   "pushLatencyOverlay", "pushHudStill", "pushCrosshairHold", "pushSubtitleHold", "pushVfgPerf", "pushHitchFill", "pushSharpenPaused", "pushKeepSmooth", "pushRecordAsk", "pushAutoFullscreen", "pushAlwaysOnTop", "pushSunset",
                                    // PushFPS ambient fill (engine/PushAmbient.h): the bars beside the picture.
                                    "pushAmbientFill",
                                    // PushFPS: the picture resized to the window with the fine path (engine/PushPresentScaling.h).
@@ -829,8 +829,8 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         sink::setPushAudioTrimMs(impl_->prefInt("pushAudioTrimMs", 0));   // read by the sound session; a change re-anchors it once
     else if (key == QLatin1String("nisSharpness"))
         pipeline::setNisSharpness(float(impl_->prefInt("nisSharpness", int(pipeline::kNisDefaultSharpness * 100))) / 100.0f);
-    else if (key == QLatin1String("pushSharpen"))
-        pipeline::setPushSharpen(float(impl_->prefInt("pushSharpen", 0)) / 100.0f);   // live: read by the colour detail pass each frame
+    else if (key == QLatin1String("pushSharpen") || key == QLatin1String("pushSharpenPaused"))   // live: read each frame
+        pipeline::setPushSharpen(impl_->prefBool("pushSharpenPaused", false) ? 0.0f : float(impl_->prefInt("pushSharpen", 0)) / 100.0f);
     else if (key == QLatin1String("magewellLowLatency")) source::magewell::setLowLatencyPreference(impl_->prefBool("magewellLowLatency", false));
     else if (key == QLatin1String("blackmagicNativeCapture")) { if(impl_->captureListed)refreshCaptureDevices();emit captureChanged(); }
     else if (key == QLatin1String("language")) {
@@ -980,7 +980,7 @@ const QVariantMap& shortcutDefaults() {
                                {"gamePanel", "Home"}, {"gameExit", "Ctrl+Alt+Home"},
                                // PushFPS (4.5.3): actions a player wants without leaving full screen. The two with a key
                                // take keys nothing had; frame generation and AI picture enhancement start unbound.
-                               {"latencyOverlay", "F3"}, {"compareClip", "Shift+F8"}, {"fgToggle", ""}, {"enhanceToggle", ""},
+                               {"latencyOverlay", "F3"}, {"compareClip", "Shift+F8"}, {"fgToggle", ""}, {"enhanceToggle", ""}, {"sharpenToggle", "F5"},
                                // PushFPS (4.5.6): PS5 voice chat's microphone. A function key, because those still reach
                                // PushFPS while the keyboard and mouse are handed to the console (ui/PushKbmCapture.h).
                                {"micMute", "F2"}};

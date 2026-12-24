@@ -1,5 +1,10 @@
 // QML bridge: Colour responsibilities.
 #include "veyra/engine/EnhancementSettings.h"
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
+#include <string>
 #include "../QmlPlayerBridge_p.h"
 
 namespace veyra::ui {
@@ -239,6 +244,33 @@ engine::ColorSettings QmlPlayerBridge::selectedColourSettings() const {
     auto colour=impl_->chain.nodes[index].color;
     colour.enabled=impl_->chain.nodes[index].enabled;
     return colour;
+}
+// PushFPS: the grade in the form the colour looks are stored in (ColorSettings.h), so curves, wheels and
+// the LUT's name are in it too. "1 " in front: this form's own version.
+QString QmlPlayerBridge::pushColourText() const {
+    if(impl_->colourIndex()<0)return {};
+    const auto colour=selectedColourSettings();
+    std::ostringstream out;
+    out.imbue(std::locale::classic());out<<std::setprecision(std::numeric_limits<float>::max_digits10)<<"1 ";
+    engine::writeColorSettings(out,colour,QString::fromStdWString(std::wstring(colour.lutNameString())).toStdString());
+    return QString::fromStdString(out.str());
+}
+bool QmlPlayerBridge::pushApplyColourText(const QString& text){
+    if(text.size()>8192)return false;
+    std::istringstream in(text.toStdString());
+    in.imbue(std::locale::classic());
+    int version=0;std::string lut;engine::ColorSettings colour;
+    if(!(in>>version)||version!=1||!engine::readColorSettings(in,colour,lut))return false;
+    colour.afterNr=selectedColourSettings().afterNr;   // where the layer stands is the chain's, not the grade's
+    if(!lut.empty()){
+        const engine::ColorLutStore luts(runtime::userDataDirectory());
+        engine::ColorLutData data;
+        if(!colour.setLutName(QString::fromStdString(lut).toStdWString())||!luts.resolve(colour.lutNameString(),data)){
+            emit notice(tr("预设引用的 LUT 不存在：%1，未应用").arg(QString::fromStdString(lut)),true);
+            return false;
+        }
+    }
+    return commitColour(colour);
 }
 bool QmlPlayerBridge::commitColour(const engine::ColorSettings& colour){
     const int index=impl_->colourIndex();

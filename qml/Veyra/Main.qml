@@ -17,6 +17,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "ExportLayout.js" as ExportLayout
 import "PushShell.js" as PushShell
+import "PushSteady.js" as Steady
 import "PushCompareClip.js" as CompareClip
 import "EffectSupport.js" as Support
 
@@ -1086,6 +1087,30 @@ Window {
         veyra.fgEnabled = on
         toast.show(on ? qsTr("补帧已开启") : qsTr("补帧已关闭"), false)
     }
+    // Sharpening off and on again with its amount kept, to see what it does while playing.
+    function keyToggleSharpen() {
+        const amount = Number(veyra.preferences.pushSharpen || 0)
+        if (!(amount > 0)) { toast.show(qsTr("画面锐化是 0%：先在快速设置里调高"), true); return }
+        const paused = veyra.preferences.pushSharpenPaused !== true
+        veyra.setPreference("pushSharpenPaused", paused)
+        toast.show(paused ? qsTr("画面锐化已关闭") : qsTr("锐化 %1%").arg(amount), false)
+    }
+    // Keep the frame rate steady (PushSteady.js): only while its switch is on and the enhancement runs.
+    property int steadyBehind: 0
+    Timer {
+        objectName: "pushfps-steady-timer"
+        interval: 1000; repeat: true
+        running: veyra.preferences.pushKeepSmooth === true && veyra.hasSource === true && veyra.nrAnyEnabled === true
+        onRunningChanged: root.steadyBehind = 0
+        onTriggered: {
+            root.steadyBehind = Steady.next(root.steadyBehind, veyra.pushLiveStats(), veyra.compareMode === 0)
+            if (root.steadyBehind < Steady.kSeconds) return
+            root.steadyBehind = 0
+            veyra.setAllNrEnabled(false)
+            veyra.logUi("push-steady", "enhancement switched off: generated frames late for " + Steady.kSeconds + " s")
+            toast.show(qsTr("显卡跟不上：已关闭 AI 画面增强，保持帧率稳定"), true)
+        }
+    }
     function keyToggleEnhance() {
         if (!Support.available(veyra, "nr")) { toast.show(qsTr("这台电脑现在不能使用 AI 画面增强"), true); return }
         const on = veyra.nrAnyEnabled !== true
@@ -1149,6 +1174,12 @@ Window {
         sequence: veyra.shortcuts.fgToggle || ""
         autoRepeat: false
         onActivated: root.keyToggleFg()
+    }
+    Shortcut {
+        objectName: "pushfps-key-sharpen"
+        sequence: veyra.shortcuts.sharpenToggle || ""
+        autoRepeat: false
+        onActivated: root.keyToggleSharpen()
     }
     Shortcut {
         objectName: "pushfps-key-enhance"

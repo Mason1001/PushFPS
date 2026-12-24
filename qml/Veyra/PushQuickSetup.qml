@@ -541,19 +541,27 @@ VGroup {
         const v = Number((veyra.preferences || {}).pushSharpen)
         return isFinite(v) && v >= 0 && v <= 500 ? Math.round(v) : 0
     }
+    // Switched off by its key (Main.qml keyToggleSharpen) with the amount kept.
+    readonly property bool sharpenPaused: (veyra.preferences || {}).pushSharpenPaused === true
+    // Keep the frame rate steady (PushSteady.js; Main.qml does the watching).
+    readonly property bool keepSmooth: (veyra.preferences || {}).pushKeepSmooth === true
     function setSharpen(v) {
         const value = Math.round(Math.max(0, Math.min(500, Number(v) || 0)))
         if (value > 0 && veyra.colorEnabled === false) veyra.colorEnabled = true
+        if (quick.sharpenPaused) veyra.setPreference("pushSharpenPaused", false)
         veyra.setPreference("pushSharpen", value)
     }
     // One tap for GTA 6 on a PS5 through a capture card, set for a steady 60: PS5, 30 FPS game,
     // NVIDIA VFG on Medium where the card has it (High misses the budget on mid-range cards and
     // falls back pair by pair, which is where the dips come from), target 60, AI picture
     // enhancement off (it alone takes half a frame or more on such cards), the smoothest latency
-    // profile, full screen on connecting and picture sharpening at 80 % unless already chosen.
+    // profile, full screen on connecting and picture sharpening at 80 % unless already chosen. A picture
+    // smaller than the screen is upscaled to it, edge smoothing (it softens the picture) is off, and
+    // the frame rate is kept steady (keepSmooth).
     readonly property bool gta6Applied: quick.consoleId === "ps5" && quick.baseFps === 30
         && Number(veyra.latencyProfile || 0) === 2 && veyra.nrAnyEnabled !== true
-        && veyra.preferences.pushAutoFullscreen === true && quick.sharpen > 0
+        && veyra.preferences.pushAutoFullscreen === true && quick.sharpen > 0 && !quick.sharpenPaused
+        && quick.keepSmooth && veyra.antiAliasEnabled !== true && (!quick.upscaleGains || quick.upscaleOn || !quick.upscalePossible)
         && veyra.fgEnabled === true && quick.currentTarget === "60"
     function applyGta6Ps5() {
         if (quick.consoleId !== "ps5") quick.switchConsole("ps5")
@@ -566,7 +574,10 @@ VGroup {
         if (veyra.nrAnyEnabled === true) quick.setEnhancement(false)
         veyra.latencyProfile = 2
         veyra.setPreference("pushAutoFullscreen", true)
-        if (quick.sharpen === 0) quick.setSharpen(80)
+        quick.setSharpen(quick.sharpen > 0 ? quick.sharpen : 80)
+        if (quick.upscaleGains && quick.upscalePossible) quick.setUpscale(true)
+        if (veyra.antiAliasEnabled === true) veyra.antiAliasEnabled = false
+        veyra.setPreference("pushKeepSmooth", true)
         veyra.logUi("push-gta6", "one tap applied vfg=" + veyra.fgBackendName + " quality=" + veyra.vfgQuality)
     }
     function setUpscale(on) {
@@ -718,6 +729,10 @@ VGroup {
         // Crop and resize (PushCrop.js): the values while it is on, false while it is off.
         const c = quick.cropState
         s.crop = c.on && !Crop.neutral(c) ? { l: c.l, t: c.t, r: c.r, b: c.b, zoom: c.zoom, x: c.x, y: c.y } : false
+        // Sharpening, upscaling and the whole colour grade (bridge/Colour.cpp pushColourText).
+        s.sharpen = quick.sharpen
+        s.upscale = { on: quick.upscaleOn, method: Number(veyra.videoSrQuality), size: Number(veyra.srTargetIndex) }
+        if (typeof veyra.pushColourText === "string" && veyra.pushColourText.length > 0) s.colour = veyra.pushColourText
         return s
     }
     function writeProfiles(p) {
@@ -812,6 +827,15 @@ VGroup {
         // values stay), and a profile from before 3.2.6, which knows nothing of it, leaves it alone.
         if (s.crop === false) { if (quick.cropState.on) veyra.setPreference("pushCropOn", false) }
         else if (s.crop && typeof s.crop === "object") quick.setCrop(Crop.copy(Crop.read({}), s.crop))
+        // A profile saved before these were kept has none of them: what is set stays.
+        if (typeof s.colour === "string" && s.colour.length > 0 && s.colour !== veyra.pushColourText) veyra.pushApplyColourText(s.colour)
+        if (typeof s.sharpen === "number" && s.sharpen !== quick.sharpen) quick.setSharpen(s.sharpen)
+        const u = s.upscale
+        if (u && typeof u === "object" && typeof u.on === "boolean" && (quick.upscalePossible || !u.on)) {
+            if (u.on && typeof u.method === "number" && u.method >= 0 && u.method !== Number(veyra.videoSrQuality)) veyra.videoSrQuality = u.method
+            if (u.on && typeof u.size === "number" && u.size >= 0 && u.size !== Number(veyra.srTargetIndex)) veyra.srTargetIndex = u.size
+            if (u.on !== quick.upscaleOn) veyra.srEnabled = u.on
+        }
     }
     // Crop and resize of the console picture (PushCropDialog.qml; preferences and maths in PushCrop.js).
     readonly property var cropState: Crop.read(veyra.preferences)
@@ -1262,7 +1286,7 @@ VGroup {
         VRow {
             objectName: "pushfps-gta6-row"
             label: qsTr("GTA 6 · PS5 稳定 60")
-            help: qsTr("一键设置：PS5、游戏 30 FPS、补帧到 60、NVIDIA VFG 中等质量、关闭 AI 画质增强、最顺滑、连接时全屏、画面锐化 80%。适合中端显卡保持稳定 60")
+            help: qsTr("一键设置：PS5、游戏 30 FPS、补帧到 60、NVIDIA VFG 中等质量、关闭 AI 画质增强、最顺滑、连接时全屏、放大到屏幕、关闭抗锯齿、画面锐化 80%、保持帧率稳定。适合中端显卡保持稳定 60")
             hint: quick.gta6Applied ? qsTr("已应用") : qsTr("一键应用稳定 60 的设置")
             VButton {
                 objectName: "pushfps-gta6"
@@ -1449,6 +1473,17 @@ VGroup {
                 text: qsTr("复制性能报告")
                 ghost: true
                 onClicked: { veyra.pushCopyPerformanceReport(); veyra.logUi("push-quick", "performance report copied from the frame generation health row") }
+            }
+        }
+        VRow {
+            objectName: "pushfps-keep-smooth-row"
+            label: qsTr("保持帧率稳定")
+            help: qsTr("补帧和 AI 画面增强一起超出显卡能力时，补出来的帧会来不及显示，画面变卡。开启后，如果这种情况持续 10 秒，会自动关闭 AI 画面增强并提示你。游戏自己掉帧时不会动任何设置")
+            hint: quick.keepSmooth ? qsTr("显卡跟不上时自动关闭 AI 画面增强") : qsTr("关闭")
+            VSwitch {
+                objectName: "pushfps-keep-smooth"
+                checked: quick.keepSmooth
+                onToggled: checked => veyra.setPreference("pushKeepSmooth", checked)
             }
         }
         VRow {
@@ -1815,7 +1850,8 @@ VGroup {
             objectName: "pushfps-sharpen-row"
             label: qsTr("画面锐化")
             help: qsTr("让主机画面里发软的细节更清楚：只加强细小的边缘，本来就很锐的边缘几乎不动。100 已经很明显；超过 200 更强，但边缘可能出现白边和噪点，500 是最强。几乎不占显卡")
-            hint: quick.sharpen > 0 ? qsTr("锐化 %1%").arg(quick.sharpen) : qsTr("关闭")
+            hint: quick.sharpen > 0 && quick.sharpenPaused ? qsTr("已用快捷键暂停，数值保留")
+                : quick.sharpen > 0 ? qsTr("锐化 %1%").arg(quick.sharpen) : qsTr("关闭")
             value: quick.sharpen + "%"
             VSlider {
                 objectName: "pushfps-sharpen"

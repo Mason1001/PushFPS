@@ -161,6 +161,8 @@ QtObject {
         saturation: 0, vibrance: 0, texture: 0, temperature: 0,
         curves: [[{x:0,y:0},{x:1,y:1}],[{x:0,y:0},{x:1,y:1}],[{x:0,y:0},{x:1,y:1}],[{x:0,y:0},{x:1,y:1}],[{x:0,y:0},{x:1,y:1}]]})
     property bool colorEnabled: false
+    property string pushColourText: "1 1 neutral"
+    function pushApplyColourText(text) { pushColourText = text; return true }
     onColorEnabledChanged: { const s = Object.assign({}, colourState); s.enabled = colorEnabled; colourState = s }
     property bool colourCanUndo: false
     property int colourUndoCount: 0

@@ -5001,7 +5001,10 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     if(preGradeRgba_&&!colorActive_)convertInput(false,preGradeRgba_.Get(),1);
     else if(!ungradedReadyInSrc||colorActive_)convertInput(colorActive_,srcRgba_.Get(),0);
     // A failure only drops the effects (logged once); the graded picture continues.
-    if(colorActive_)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking(),pushSharpen());
+    // PushFPS sharpening runs here when the picture keeps its size, and after super resolution
+    // (sharpenUpscaled below) when it is enlarged: sharpened before, the upscaler softens it again.
+    const bool sharpenAfterSr=workRgba_.Get()!=srcRgba_.Get()&&workW_>srcW_&&workH_>srcH_;
+    if(colorActive_)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking(),sharpenAfterSr?0.0f:pushSharpen());
     if(additionalColorActiveCount_){
         for(size_t i=0;i<additionalColorInstances_.size();++i)if(auto& instance=additionalColorInstances_[i]){
             // additionalColorInstances_[i] is Color parameter i+1.
@@ -5892,7 +5895,16 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         logged=true;
     }
     return true;};
+    // The enlarged picture, before later NR layers and frame generation read it. A failure only
+    // leaves the sharpening out (logged once by the pass).
+    auto sharpenUpscaled=[&]{
+        if(!sharpenAfterSr||pushSharpen()<=0.0f)return;
+        engine::ColorSettings only;only.enabled=true;
+        (void)sharpenUpscaled_.run(list,tracker_,workRgba_.Get(),only,desc_.hdrWorking(),pushSharpen());
+        tracker_.transition(list,workRgba_.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    };
     if(!desc_.nrBeforeSr&&!srDoneEarly&&!runSr())return false;
+    if(!desc_.nrBeforeSr)sharpenUpscaled();
     if(!desc_.splitNrAcrossSr()&&!runBoundaryColor(false))return false;
     if(desc_.nrBeforeSr&&retainReferences){
         tracker_.transition(list,workRgba_.Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -6003,7 +6015,9 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
                     if(desc_.stageMark)desc_.stageMark(interNrProtection?"inter-nr-protection":"pre-sr-protection");
                 }
             if(desc_.splitNrAcrossSr()&&layerIndex==desc_.nrBeforeSrLayerCount()){
-                if(!runBoundaryColor(true)||!runSr()||!runBoundaryColor(false))return false;
+                if(!runBoundaryColor(true)||!runSr())return false;
+                sharpenUpscaled();
+                if(!runBoundaryColor(false))return false;
             }
             auto* layer = nrInstances_[layerIndex].get();
             const uint32_t sourceW=layer->fullWidth(),sourceH=layer->fullHeight();
@@ -6306,7 +6320,7 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     }
 
     if(!desc_.splitNrAcrossSr()&&!runBoundaryColor(true))return false;
-    if(desc_.nrBeforeSr&&!desc_.splitNrAcrossSr()&&!runSr())return false;
+    if(desc_.nrBeforeSr&&!desc_.splitNrAcrossSr()){if(!runSr())return false;sharpenUpscaled();}
     if(!tailPasses_.empty()){
         if(!dispatchSlotPasses(list,tailPasses_,slot,"tail",!tailColorExecutionLogged_,reset))return false;
         if(desc_.stageMark)desc_.stageMark("tail-color");
@@ -7784,6 +7798,7 @@ void EnhanceGraph::shutdown()
     nrHoldPass_.reset();
     nrReusePass_.reset();
     colorDetail_.close();
+    sharpenUpscaled_.close();
     chromaTex_.Reset();
     lumaTex_.Reset();
     upZeroMotion_.Reset();
