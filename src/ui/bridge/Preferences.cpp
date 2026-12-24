@@ -255,7 +255,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         // PushFPS NVIDIA Image Scaling sharpness in percent (pipeline::setNisSharpness).
         {"nisSharpness", {0, 100}},
         // PushFPS fine sharpening of the picture in percent (pipeline::setPushSharpen), 0 = off.
-        {"pushSharpen", {0, 200}},
+        {"pushSharpen", {0, 500}},
         // PushFPS fine-tuning of AI picture enhancement (pipeline/PushEnhanceShape.h), whole percentages:
         // how much of the change is kept in the shadows, midtones and highlights and how far hues may
         // turn (100 = as the model made it), and the soft limits on brightening and darkening (0 = none).

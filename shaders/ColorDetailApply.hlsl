@@ -72,8 +72,10 @@ void main(uint3 id : SV_DispatchThreadID) {
         // A nearly flat place is mostly capture noise: it is left alone too.
         const float gain = sharpenAmount * 1.6 * (1.0 - smoothstep(0.15, 2.0, range)) * smoothstep(0.02, 0.10, range);
         // Never darker than the darkest neighbour nor brighter than the brightest,
-        // plus a sixteenth of the range: no halo.
-        const float margin = range * 0.0625;
+        // plus a sixteenth of the range: no halo. Above 200 % the picture has reached
+        // those limits nearly everywhere, so the room beyond them grows with the
+        // amount (to just over half the range at 500 %): stronger, with visible outlines.
+        const float margin = range * (0.0625 + 0.15 * max(sharpenAmount - 2.0, 0.0));
         const float sharp = clamp(lum + gain * (lum - blur), lo - margin, hi + margin);
         delta += sharp - lum;
     }
