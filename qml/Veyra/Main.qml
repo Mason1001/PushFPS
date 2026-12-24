@@ -1471,7 +1471,9 @@ Window {
         function onPageChanged() { if (introLoader.item && root.page !== "home") introLoader.item.dismiss() }
     }
     Component.onCompleted: {
-        if (root.test.noUpdateCheck !== true) veyra.updates.startAutomaticCheck()
+        // This personal build (our own changes: VI Translator, sharpening, the GTA 6 button) never
+        // checks for updates by itself: an official release would install over it and remove them.
+        // Settings → About can still check by hand.
         // VI Translator starts with PushFPS (Settings → Translation); not in test runs.
         if (root.test.noUpdateCheck !== true && veyra.pushTranslatorAutoStart()) veyra.pushStartTranslator(false)
         // --lang <code>: screenshots in another language (saved in that run's own --data-dir).
