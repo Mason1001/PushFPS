@@ -2616,7 +2616,9 @@ void testPushPicture(Gpu& gpu) {
     pipeline::picture::Settings restore;
     using namespace pipeline::picture;
     restore.value[Deblur] = restore.value[ChromaFix] = restore.value[Clean] = 1.0f; restore.value[Stable] = 0.6f;
-    check(draw(restore, true, now), "picture: restoration runs");
+    const bool runs = draw(restore, true, now);
+    check(runs, "picture: restoration runs");
+    if (!runs) return;
     std::printf("INFO picture: steepest step %.4f -> %.4f, grey %.4f -> %.4f, rose %.3f %.3f %.3f -> %.3f %.3f %.3f\n",
         steepest(before), steepest(now), at(before, 240, 160, 0), at(now, 240, 160, 0), at(before, 240, 50, 0), at(before, 240, 50, 1), at(before, 240, 50, 2),
         at(now, 240, 50, 0), at(now, 240, 50, 1), at(now, 240, 50, 2));

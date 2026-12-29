@@ -1662,11 +1662,6 @@ VGroup {
         summary: quick.sectionSummary("picture")
         open: quick.sectionOpen("picture")
         onToggled: open => quick.setSectionOpen("picture", open)
-        PushClearRows {
-            objectName: "pushfps-clear-rows"
-            Layout.fillWidth: true
-            onRequestTuned: quick.applyTuned()
-        }
         VRow {
             id: enhanceRow
             objectName: "pushfps-enhance-row"
@@ -1879,6 +1874,11 @@ VGroup {
                 checked: quick.upscaleOn
                 onToggled: checked => quick.setUpscale(checked)
             }
+        }
+        PushClearRows {
+            objectName: "pushfps-clear-rows"
+            Layout.fillWidth: true
+            onRequestTuned: quick.applyTuned()
         }
         VRow {
             objectName: "pushfps-sharpen-row"
