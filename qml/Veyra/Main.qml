@@ -17,6 +17,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "ExportLayout.js" as ExportLayout
 import "PushShell.js" as PushShell
+import "PushClear.js" as Clear
 import "PushSteady.js" as Steady
 import "PushCompareClip.js" as CompareClip
 import "EffectSupport.js" as Support
@@ -369,7 +370,7 @@ Window {
             overlay: root.quickPanelShown && root.page === "pro"
             onRequestFullscreen: root.toggleFullscreen()
             onRequestPage: p => root.goPage(p)
-            onRequestDialog: key => dialogs.open(key)
+            onRequestDialog: key => root.openDialogKey(key)
         }
         NodePage {
             id: nodePage
@@ -1033,6 +1034,30 @@ Window {
         y: root.fullscreen ? 16 : 52
         z: 90
     }
+    // The settings in a window of their own (PushSettingsWindow.qml). With a second screen the picture then
+    // fills this one: the settings stand beside the game, not over it.
+    PushSettingsWindow {
+        id: settingsWindow
+        owner: root
+        onRequestPage: p => { if (root.fullscreen) root.toggleFullscreen(); root.goPage(p) }
+        onRequestDialog: k => root.openDialogKey(k)
+        onToggled: shown => veyra.setPreference("pushSettingsWindowOpen", shown)
+    }
+    function toggleSettingsWindow() {
+        const opening = !settingsWindow.visible
+        settingsWindow.toggle()
+        if (!opening || settingsWindow.screenCount < 2 || !veyra.hasSource || root.fullscreen) return
+        if (root.page !== "min" && root.page !== "pro") root.goPage("min")
+        root.toggleFullscreen()
+    }
+    function openDialogKey(k) { if (k === "settingswindow") root.toggleSettingsWindow(); else dialogs.open(k) }
+    // Left open last time: open again beside the picture.
+    Timer {
+        interval: 2500
+        running: veyra.preferences.pushSettingsWindowOpen === true && settingsWindow.screenCount > 1 && !settingsWindow.placed
+                 && root.test.page === undefined && root.test.tab === undefined
+        onTriggered: if (!settingsWindow.visible) settingsWindow.open()
+    }
     PlaylistWindow {
         id: playlistWindow
         owner: root
@@ -1087,13 +1112,17 @@ Window {
         veyra.fgEnabled = on
         toast.show(on ? qsTr("补帧已开启") : qsTr("补帧已关闭"), false)
     }
-    // Sharpening off and on again with its amount kept, to see what it does while playing.
+    // Everything that sharpens and shapes the picture off and on again, amounts kept, to see what it does
+    // while playing: the restoration (PushClear.js) and the sharpening together.
     function keyToggleSharpen() {
-        const amount = Number(veyra.preferences.pushSharpen || 0)
-        if (!(amount > 0)) { toast.show(qsTr("画面锐化是 0%：先在快速设置里调高"), true); return }
-        const paused = veyra.preferences.pushSharpenPaused !== true
-        veyra.setPreference("pushSharpenPaused", paused)
-        toast.show(paused ? qsTr("画面锐化已关闭") : qsTr("锐化 %1%").arg(amount), false)
+        const clear = Clear.read(veyra.preferences), amount = Number(veyra.preferences.pushSharpen || 0)
+        if (!clear.on && !(amount > 0) && Clear.keys.every(k => clear[k] === 0)) { toast.show(qsTr("超清画质还没有开启：先在画面设置里打开"), true); return }
+        const off = veyra.preferences.pushSharpenPaused !== true
+        const s = Clear.copy(clear)
+        s.on = !off && Clear.keys.some(k => s[k] > 0)
+        veyra.setPreference("pushSharpenPaused", off)
+        veyra.setPreference("pushPicture", Clear.text(s))
+        toast.show(off ? qsTr("画质增强：关闭（原始画面）") : qsTr("画质增强：开启"), false)
     }
     // Keep the frame rate steady (PushSteady.js): only while its switch is on and the enhancement runs.
     property int steadyBehind: 0
@@ -1180,6 +1209,12 @@ Window {
         sequence: veyra.shortcuts.sharpenToggle || ""
         autoRepeat: false
         onActivated: root.keyToggleSharpen()
+    }
+    Shortcut {
+        objectName: "pushfps-key-settings-window"
+        sequence: veyra.shortcuts.settingsWindow || ""
+        autoRepeat: false
+        onActivated: root.toggleSettingsWindow()
     }
     Shortcut {
         objectName: "pushfps-key-enhance"

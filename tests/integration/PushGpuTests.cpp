@@ -25,6 +25,7 @@
 #include "veyra/pushflow/PushFlowMotion.h"
 #include "veyra/engine/NrFineTuneSettings.h"
 #include "veyra/engine/PushHudSampler.h"
+#include "veyra/pipeline/PushPicturePass.h"
 #include "veyra/pipeline/PushHudLock.h"
 #include "veyra/pipeline/PushHudStill.h"
 #include "veyra/pipeline/PushOverlay.h"
@@ -51,6 +52,7 @@
 #include <thread>
 #include <format>
 #include <functional>
+#include <limits>
 #include <vector>
 
 using namespace veyra;
@@ -2559,6 +2561,89 @@ void testOverlay(Gpu& gpu) {
     check(!tiny.initialize(gpu.device.Get(), 160, 90, DXGI_FORMAT_R8G8B8A8_UNORM, 0), "crosshair hold: a picture too small for a zone gets no pass");
 }
 
+// The picture restoration (pipeline/PushPicture.h) through the graphics card: a grey picture stays grey, a soft
+// edge gets steeper without leaving its two sides, a rose near white keeps its colour in every mode, a picture
+// that stands still settles, and the pass leaves the state the graph expects.
+void testPushPicture(Gpu& gpu) {
+    constexpr uint32_t W = 330, H = 210;
+    constexpr DXGI_FORMAT F = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    auto* device = gpu.device.Get();
+    Plane plane{pipeline::makeTexture(device, W, H, F, true), F, W, H, 8};
+    check(plane.texture != nullptr, "picture: texture created");
+    const auto toHalf = [](float v) -> uint16_t {   // 0 and normal positive values
+        if (!(v > 6.2e-5f)) return 0;
+        const uint32_t b = std::bit_cast<uint32_t>(v);
+        return uint16_t((((b >> 23) - 112) << 10) | ((b >> 13) & 1023));
+    };
+    const auto fromHalf = [](uint16_t h) -> float {
+        const int e = (h >> 10) & 31; const float m = float(h & 1023) / 1024.0f, sign = h & 0x8000 ? -1.0f : 1.0f;
+        if (e == 31) return std::numeric_limits<float>::quiet_NaN();
+        return sign * (e == 0 ? std::ldexp(m, -14) : std::ldexp(1.0f + m, e - 15));
+    };
+    const auto linear = [](float c) { return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+    const auto coded = [](float c) { return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.0f / 2.4f) - 0.055f; };
+    // Left: a soft edge between two greys. Right above: rose. Right below: grey.
+    std::vector<uint8_t> px(size_t(W) * H * 8);
+    for (uint32_t y = 0; y < H; ++y) for (uint32_t x = 0; x < W; ++x) {
+        float c[3];
+        if (x < 160) { const float t = std::clamp((float(x) - 77.0f) / 6.0f, 0.0f, 1.0f); c[0] = c[1] = c[2] = 0.3f + 0.4f * t * t * (3.0f - 2.0f * t); }
+        else if (y < 105) { c[0] = 0.925f; c[1] = 0.553f; c[2] = 0.678f; }
+        else c[0] = c[1] = c[2] = 0.5f;
+        auto* p = reinterpret_cast<uint16_t*>(px.data() + (size_t(y) * W + x) * 8);
+        for (int k = 0; k < 3; ++k) p[k] = toHalf(linear(c[k]));
+        p[3] = toHalf(1.0f);
+    }
+    pipeline::PushPicturePass pass;
+    pipeline::StateTracker states;
+    const auto draw = [&](const pipeline::picture::Settings& s, bool reset, std::vector<float>& out) {
+        gpu.begin();
+        auto up = recordFill(gpu, plane, px, states.get(plane.texture.Get()), D3D12_RESOURCE_STATE_COMMON);
+        states.set(plane.texture.Get(), D3D12_RESOURCE_STATE_COMMON);
+        const bool ok = pass.run(gpu.list.Get(), states, plane.texture.Get(), s, reset);
+        auto rb = recordRead(gpu, plane, states.get(plane.texture.Get()));
+        if (!ok || !gpu.submitAndWait()) return false;
+        const auto bytes = mapRead(plane, rb.Get());
+        out.resize(size_t(W) * H * 3);
+        for (size_t i = 0; i < size_t(W) * H; ++i)
+            for (int k = 0; k < 3; ++k) out[i * 3 + k] = coded(fromHalf(reinterpret_cast<const uint16_t*>(bytes.data())[i * 4 + k]));
+        return true;
+    };
+    const auto at = [&](const std::vector<float>& v, uint32_t x, uint32_t y, int k) { return v[(size_t(y) * W + x) * 3 + k]; };
+    const auto steepest = [&](const std::vector<float>& v) { float m = 0; for (uint32_t x = 70; x < 90; ++x) m = std::max(m, at(v, x + 1, 100, 0) - at(v, x, 100, 0)); return m; };
+    std::vector<float> before, now;
+    pipeline::picture::Settings none;
+    check(draw(none, true, before), "picture: with everything at 0 the picture is left alone");
+    pipeline::picture::Settings restore;
+    using namespace pipeline::picture;
+    restore.value[Deblur] = restore.value[ChromaFix] = restore.value[Clean] = 1.0f; restore.value[Stable] = 0.6f;
+    check(draw(restore, true, now), "picture: restoration runs");
+    std::printf("INFO picture: steepest step %.4f -> %.4f, grey %.4f -> %.4f, rose %.3f %.3f %.3f -> %.3f %.3f %.3f\n",
+        steepest(before), steepest(now), at(before, 240, 160, 0), at(now, 240, 160, 0), at(before, 240, 50, 0), at(before, 240, 50, 1), at(before, 240, 50, 2),
+        at(now, 240, 50, 0), at(now, 240, 50, 1), at(now, 240, 50, 2));
+    check(steepest(now) > steepest(before) * 1.02f, "picture: a soft edge gets steeper");
+    float low = 1, high = 0; bool finite = true;
+    for (uint32_t x = 60; x < 100; ++x) { low = std::min(low, at(now, x, 100, 0)); high = std::max(high, at(now, x, 100, 0)); }
+    for (const float v : now) finite = finite && std::isfinite(v);
+    check(finite && low > 0.27f && high < 0.73f, "picture: and gets no outlines");
+    check(std::abs(at(now, 240, 160, 0) - 0.5f) < 0.006f && std::abs(at(now, 240, 160, 0) - at(now, 240, 160, 2)) < 0.004f, "picture: grey stays the same grey");
+    Settings all = restore;
+    for (float& v : all.value) v = 1.0f;
+    for (const Style style : {Style::None, Style::Miami, Style::Cinema, Style::Real}) for (const bool follow : {false, true}) {
+        all.style = style; all.follow = follow;
+        bool ok = draw(all, true, now);
+        for (const float v : now) ok = ok && std::isfinite(v) && v >= -0.001f && v <= 1.001f;
+        const float r = at(now, 240, 50, 0), g = at(now, 240, 50, 1);
+        check(ok && (r - g) / std::max(r, 0.01f) > 0.25f, "picture: at full strength every value is in range and a rose near white keeps its colour");
+    }
+    // A picture that stands still: the same result again and again.
+    std::vector<float> a, b;
+    restore.value[Light] = 0.5f; restore.follow = true;
+    for (int i = 0; i < 12; ++i) check(draw(restore, i == 0, i % 2 ? a : b), "picture: frame");
+    float apart = 0; for (size_t i = 0; i < a.size(); ++i) apart = std::max(apart, std::abs(a[i] - b[i]));
+    std::printf("INFO picture: two frames of a still picture differ by %.5f\n", apart);
+    check(apart < 0.004f, "picture: a still picture stands still");
+}
+
 int main() {
     Gpu gpu;
     if (!gpu.create()) { std::printf("FAIL no D3D12 device\n"); return 1; }
@@ -2588,6 +2673,7 @@ int main() {
     testHudStill(gpu);
     testOverlay(gpu);
     testAmbient(gpu);
+    testPushPicture(gpu);
     testEnhanceShape(gpu);
     testPushFlowSizes();
     testPushFlow(gpu);

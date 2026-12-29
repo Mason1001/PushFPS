@@ -26,6 +26,8 @@ VPage {
     // Fullscreen quick-adjust (Home, Main.qml): only the inspector is shown, moved
     // to the left of the picture, cut out of the native video window.
     property bool overlay: false
+    // The panel in a window of its own (PushSettingsWindow.qml): it fills that window.
+    property bool detached: false
     property bool onboardingActive: false
     function saveOnboardingView() {
         return { tab: tab, scroll: inspFlick.contentY, fgOpen: fgCard.open,
@@ -567,6 +569,14 @@ VPage {
                 tip: text
                 maxTextWidth: head.compactActions ? 110 : 180
                 onClicked: presetMenu.openAt(this, "down")
+            }
+            VButton {
+                objectName: "pro-settings-window"
+                iconName: "monitor"
+                text: head.compactActions ? "" : qsTr("设置窗口")
+                icon: head.compactActions
+                tip: qsTr("把设置放到单独的窗口，画面全屏")
+                onClicked: root.requestDialog("settingswindow")
             }
             // PushFPS 4.1: the window as large as the screen, and back, in sight (PushMaximizeButton.qml).
             PushMaximizeButton { objectName: "pro-maximize" }
@@ -1304,7 +1314,7 @@ VPage {
         id: insp
         objectName: "pro-inspector"
         visible: !root.sideCollapsed
-        readonly property bool videoCover: root.overlay
+        readonly property bool videoCover: root.overlay && !root.detached
         property real coverRadius: radius
         anchors.right: parent.right
         anchors.rightMargin: 14
@@ -1312,7 +1322,7 @@ VPage {
         anchors.topMargin: 10
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 14
-        width: root.overlay ? root.overlayWidth + root.overlayGrip : root.inspectorWidth
+        width: root.detached ? root.width - 16 : root.overlay ? root.overlayWidth + root.overlayGrip : root.inspectorWidth
         radius: Theme.rCard
         color: Theme.card
         border.width: 1
@@ -1323,7 +1333,7 @@ VPage {
             name: "overlay"
             when: root.overlay
             AnchorChanges { target: insp; anchors.right: undefined; anchors.left: root.left; anchors.top: root.top }
-            PropertyChanges { target: insp; anchors.leftMargin: 16; anchors.topMargin: 16; anchors.bottomMargin: 16 }
+            PropertyChanges { target: insp; anchors.leftMargin: root.detached ? 8 : 16; anchors.topMargin: root.detached ? 8 : 16; anchors.bottomMargin: root.detached ? 8 : 16 }
         }
         // A click on the panel's own background is not a click on the picture.
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: wheel => wheel.accepted = true }
@@ -1333,7 +1343,7 @@ VPage {
         MouseArea {
             id: overlaySplit
             objectName: "pro-overlay-split"
-            visible: root.overlay
+            visible: root.overlay && !root.detached
             z: 10
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1390,7 +1400,7 @@ VPage {
         ColumnLayout {
             anchors.fill: parent
             anchors.leftMargin: root.tab === "color" ? insp.border.width : 0
-            anchors.rightMargin: (root.tab === "color" ? insp.border.width : 0) + (root.overlay ? root.overlayGrip : 0)
+            anchors.rightMargin: (root.tab === "color" ? insp.border.width : 0) + (root.overlay && !root.detached ? root.overlayGrip : 0)
             spacing: 0
 
             // .insp-tabs: five tabs, equal width, 30px, radius 9.

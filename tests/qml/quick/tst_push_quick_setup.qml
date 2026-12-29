@@ -721,7 +721,7 @@ Item {
             compare(quick.activeGame, "")
         }
         function test_profiles_keep_sharpening_colour_and_upscaling() {
-            quick.setSharpen(300)
+            quick.setSharpen(90)
             veyra.pushColourText = "1 1 warm"
             veyra.srEnabled = true; veyra.videoSrQuality = 3; veyra.srTargetIndex = 2
             verify(quick.saveGame("GTA 6"))
@@ -730,24 +730,24 @@ Item {
             veyra.pushColourText = "1 1 neutral"
             veyra.srEnabled = false; veyra.videoSrQuality = 2; veyra.srTargetIndex = 1
             quick.applyGame("GTA 6")
-            compare(quick.sharpen, 300)
+            compare(quick.sharpen, 90)
             compare(veyra.pushColourText, "1 1 warm")
             verify(veyra.srEnabled); compare(veyra.videoSrQuality, 3); compare(veyra.srTargetIndex, 2)
             // A profile saved before these were kept leaves them alone.
             quick.applySnapshot({fps: 30, target: "60"})
-            compare(quick.sharpen, 300); compare(veyra.pushColourText, "1 1 warm"); verify(veyra.srEnabled)
+            compare(quick.sharpen, 90); compare(veyra.pushColourText, "1 1 warm"); verify(veyra.srEnabled)
             quick.deleteGame("GTA 6")
             veyra.srEnabled = false; veyra.videoSrQuality = 2; veyra.srTargetIndex = 2
             veyra.pushColourText = "1 1 neutral"
         }
         function test_sharpening_pause_keeps_the_amount_and_the_steady_switch() {
-            quick.setSharpen(500)
-            compare(quick.sharpen, 500)
+            quick.setSharpen(100)
+            compare(quick.sharpen, 100)
             quick.setSharpen(900)
-            compare(quick.sharpen, 500, "500 % is the most")
+            compare(quick.sharpen, 100, "100 % is the most")
             veyra.setPreference("pushSharpenPaused", true)
-            verify(quick.sharpenPaused); compare(quick.sharpen, 500)
-            quick.setSharpen(120)
+            verify(quick.sharpenPaused); compare(quick.sharpen, 100)
+            quick.setSharpen(60)
             verify(!quick.sharpenPaused, "moving the slider switches it on again")
             verify(!quick.keepSmooth, "off unless switched on")
             veyra.nrAnyEnabled = true; veyra.preferences = ({})

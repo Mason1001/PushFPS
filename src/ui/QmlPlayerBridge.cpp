@@ -243,6 +243,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     engine::setPushLiveCanvas(pushCanvas(0));   // PushFPS layout (Recording.cpp)
     applyPreference(QStringLiteral("nisSharpness"));
     applyPreference(QStringLiteral("pushSharpen"));
+    applyPreference(QStringLiteral("pushPicture"));
     applyPreference(QStringLiteral("pushAmbientFill"));
     applyPreference(QStringLiteral("pushSharpScaling"));
     applyPreference(QStringLiteral("pushCompareSwap"));

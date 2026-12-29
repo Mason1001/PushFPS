@@ -6,6 +6,7 @@ import "EffectSupport.js" as Support
 import "PushCaptureCards.js" as Cards
 import "PushGamePresets.js" as Presets
 import "PushCompareClip.js" as CompareClip
+import "PushClear.js" as Clear
 import "PushCrop.js" as Crop
 import "PushUpscale.js" as Upscale
 import "PushKbm.js" as Kbm
@@ -535,18 +536,18 @@ VGroup {
         if (quick.upscaleGains) return qsTr("画面是 %1p，屏幕是 %2p：开启后全屏更清晰").arg(Number(veyra.sourceHeight || 0)).arg(quick.screenHigh)
         return qsTr("放大到屏幕分辨率")
     }
-    // PushFPS fine sharpening (pref pushSharpen, 0..500 %; pipeline/PushSharpen.h). It runs in the
+    // PushFPS fine sharpening (pref pushSharpen, 0..100 %; pipeline/PushSharpen.h). It runs in the
     // colour grade's detail pass, so turning it on also turns the colour grade on (neutral unless set).
     readonly property int sharpen: {
         const v = Number((veyra.preferences || {}).pushSharpen)
-        return isFinite(v) && v >= 0 && v <= 500 ? Math.round(v) : 0
+        return isFinite(v) && v >= 0 ? Math.min(100, Math.round(v)) : 0
     }
     // Switched off by its key (Main.qml keyToggleSharpen) with the amount kept.
     readonly property bool sharpenPaused: (veyra.preferences || {}).pushSharpenPaused === true
     // Keep the frame rate steady (PushSteady.js; Main.qml does the watching).
     readonly property bool keepSmooth: (veyra.preferences || {}).pushKeepSmooth === true
     function setSharpen(v) {
-        const value = Math.round(Math.max(0, Math.min(500, Number(v) || 0)))
+        const value = Math.round(Math.max(0, Math.min(100, Number(v) || 0)))
         if (value > 0 && veyra.colorEnabled === false) veyra.colorEnabled = true
         if (quick.sharpenPaused) veyra.setPreference("pushSharpenPaused", false)
         veyra.setPreference("pushSharpen", value)
@@ -579,6 +580,29 @@ VGroup {
         if (veyra.antiAliasEnabled === true) veyra.antiAliasEnabled = false
         veyra.setPreference("pushKeepSmooth", true)
         veyra.logUi("push-gta6", "one tap applied vfg=" + veyra.fgBackendName + " quality=" + veyra.vfgQuality)
+    }
+    // The settings found best for GTA 6 on a PS5 captured at 4K (compared on his own card and pictures):
+    // the picture as the console sends it, no upscaler and no AI enhancement in between, NVIDIA VFG on High
+    // to 60, restoration in its automatic mode, and texture, clarity and sharpening well under their ends.
+    function applyTuned() {
+        veyra.setPreference("pushGameFps", 30)
+        if ((veyra.fgBackendChoices || []).some(o => o && o.id === "vfg" && o.disabled !== true)) {
+            if (veyra.fgBackendName !== "vfg") veyra.fgBackendName = "vfg"
+            veyra.vfgQuality = 2
+        }
+        veyra.setPreference("pushVfgPerf", false)
+        if (quick.fgPossible) quick.applyTarget("60", 30)
+        if (veyra.nrAnyEnabled === true) quick.setEnhancement(false)
+        if (quick.upscaleOn) quick.setUpscale(false)
+        if (veyra.antiAliasEnabled === true) veyra.antiAliasEnabled = false
+        veyra.colorEnabled = true
+        for (const k of ["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "vibrance", "saturation", "dehaze"])
+            veyra.setColourParameter(k, 0)
+        veyra.setColourParameter("texture", 50)
+        veyra.setColourParameter("clarity", 20)
+        quick.setSharpen(35)
+        veyra.setPreference("pushPicture", Clear.text(Clear.withLook(Clear.withMode(Clear.read(veyra.preferences), "auto"), "none")))
+        veyra.logUi("push-tuned", "tuned settings applied")
     }
     function setUpscale(on) {
         if (on) {
@@ -731,6 +755,7 @@ VGroup {
         s.crop = c.on && !Crop.neutral(c) ? { l: c.l, t: c.t, r: c.r, b: c.b, zoom: c.zoom, x: c.x, y: c.y } : false
         // Sharpening, upscaling and the whole colour grade (bridge/Colour.cpp pushColourText).
         s.sharpen = quick.sharpen
+        s.clear = Clear.text(Clear.read(veyra.preferences))
         s.upscale = { on: quick.upscaleOn, method: Number(veyra.videoSrQuality), size: Number(veyra.srTargetIndex) }
         if (typeof veyra.pushColourText === "string" && veyra.pushColourText.length > 0) s.colour = veyra.pushColourText
         return s
@@ -830,6 +855,10 @@ VGroup {
         // A profile saved before these were kept has none of them: what is set stays.
         if (typeof s.colour === "string" && s.colour.length > 0 && s.colour !== veyra.pushColourText) veyra.pushApplyColourText(s.colour)
         if (typeof s.sharpen === "number" && s.sharpen !== quick.sharpen) quick.setSharpen(s.sharpen)
+        if (typeof s.clear === "string") {
+            const c = Clear.text(Clear.read({ pushPicture: s.clear }))
+            if (c !== Clear.text(Clear.read(veyra.preferences))) veyra.setPreference("pushPicture", c)
+        }
         const u = s.upscale
         if (u && typeof u === "object" && typeof u.on === "boolean" && (quick.upscalePossible || !u.on)) {
             if (u.on && typeof u.method === "number" && u.method >= 0 && u.method !== Number(veyra.videoSrQuality)) veyra.videoSrQuality = u.method
@@ -1633,6 +1662,11 @@ VGroup {
         summary: quick.sectionSummary("picture")
         open: quick.sectionOpen("picture")
         onToggled: open => quick.setSectionOpen("picture", open)
+        PushClearRows {
+            objectName: "pushfps-clear-rows"
+            Layout.fillWidth: true
+            onRequestTuned: quick.applyTuned()
+        }
         VRow {
             id: enhanceRow
             objectName: "pushfps-enhance-row"
@@ -1849,14 +1883,14 @@ VGroup {
         VRow {
             objectName: "pushfps-sharpen-row"
             label: qsTr("画面锐化")
-            help: qsTr("让主机画面里发软的细节更清楚：只加强细小的边缘，本来就很锐的边缘几乎不动。100 已经很明显；超过 200 更强，但边缘可能出现白边和噪点，500 是最强。几乎不占显卡")
+            help: qsTr("让主机画面里发软的细节更清楚：只加强细小的边缘，本来就很锐的边缘几乎不动，也不会出现白边。几乎不占显卡")
             hint: quick.sharpen > 0 && quick.sharpenPaused ? qsTr("已用快捷键暂停，数值保留")
                 : quick.sharpen > 0 ? qsTr("锐化 %1%").arg(quick.sharpen) : qsTr("关闭")
             value: quick.sharpen + "%"
             VSlider {
                 objectName: "pushfps-sharpen"
                 implicitWidth: 150
-                from: 0; to: 500; stepSize: 5
+                from: 0; to: 100; stepSize: 5
                 valueFromModel: true
                 value: quick.sharpen
                 resettable: true; defaultValue: 0

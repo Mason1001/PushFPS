@@ -487,6 +487,10 @@ veyra_add_compute_shader(veyra_shader_color_grade ColorGradePass)
 veyra_add_compute_shader(veyra_shader_color_detail_reduce ColorDetailReduce)
 veyra_add_compute_shader(veyra_shader_color_detail_blur ColorDetailBlur)
 veyra_add_compute_shader(veyra_shader_color_detail_apply ColorDetailApply)
+# PushFPS: picture restoration, light and colour (PushPicturePass).
+veyra_add_compute_shader(veyra_shader_push_picture_low PushPictureLow)
+veyra_add_compute_shader(veyra_shader_push_picture_clean PushPictureClean)
+veyra_add_compute_shader(veyra_shader_push_picture PushPicture)
 veyra_add_compute_shader(veyra_shader_yuy2_to_linear Yuy2ToLinear)
 veyra_add_compute_shader(veyra_shader_packed_capture PackedCaptureToLinear)
 veyra_add_compute_shader_variant(veyra_shader_y210_input PackedCaptureToLinear Y210ToLinearRgb VEYRA_Y210)
@@ -668,6 +672,7 @@ add_library(veyra_pipeline STATIC
   src/pipeline/ColorGradeTables.cpp
   src/pipeline/ColorGradeInstance.cpp
   src/pipeline/ColorDetailPass.cpp
+  src/pipeline/PushPicturePass.cpp
   src/pipeline/AntiAliasPass.cpp
   src/pipeline/NisPass.cpp
   src/pipeline/PushHudLock.cpp

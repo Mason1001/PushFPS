@@ -72,10 +72,8 @@ void main(uint3 id : SV_DispatchThreadID) {
         // A nearly flat place is mostly capture noise: it is left alone too.
         const float gain = sharpenAmount * 1.6 * (1.0 - smoothstep(0.15, 2.0, range)) * smoothstep(0.02, 0.10, range);
         // Never darker than the darkest neighbour nor brighter than the brightest,
-        // plus a sixteenth of the range: no halo. Above 200 % the picture has reached
-        // those limits nearly everywhere, so the room beyond them grows with the
-        // amount (to just over half the range at 500 %): stronger, with visible outlines.
-        const float margin = range * (0.0625 + 0.15 * max(sharpenAmount - 2.0, 0.0));
+        // plus a sixteenth of the range: no halo.
+        const float margin = range * 0.0625;
         const float sharp = clamp(lum + gain * (lum - blur), lo - margin, hi + margin);
         delta += sharp - lum;
     }
@@ -87,6 +85,13 @@ void main(uint3 id : SV_DispatchThreadID) {
         const float m = saturate((lum + 8.0) / 9.0);
         const float midtone = saturate(1.0 - (2.0 * m - 1.0) * (2.0 * m - 1.0));
         delta += clarityAmount * 0.7 * (lum - base.x) * midtone;
+    }
+    // PushFPS: on an SDR picture a brighter detail stays below white in all three channels, so it keeps
+    // its colour: pushed past white a rose icon turned white (a user's comparison, 29 December 2026).
+    // Small changes are what they were; near white they fade out, by the stops that are left.
+    if (delta > 0.0 && workingToScene == 1.0) {
+        const float room = max(-log2(max(max(c.r, max(c.g, c.b)), 1e-4)), 0.0);
+        delta = room * (1.0 - exp(-delta / max(room, 1e-3)));
     }
     c *= exp2(clamp(delta, -1.5, 1.5));
 

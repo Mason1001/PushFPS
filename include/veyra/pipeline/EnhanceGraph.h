@@ -8,6 +8,7 @@
 #include "veyra/pipeline/AntiAliasPass.h"
 #include "veyra/pipeline/NisPass.h"
 #include "veyra/pipeline/PushHudLock.h"
+#include "veyra/pipeline/PushPicturePass.h"
 #include "veyra/pipeline/PushOverlayPass.h"
 #include "veyra/pipeline/BeautyPass.h"
 #include "veyra/pipeline/HudLock.h"
@@ -1354,6 +1355,7 @@ private:
     bool nrReuseLimited() const;
     std::string nrReuseIneligibility() const;
     // 纹理 / 清晰度 / 去朦胧 of the list grade fused into input conversion (srcRgba_).
+    PushPicturePass pushPicture_;      // PushFPS: restoration, light and colour (PushPicture.h)
     ColorDetailPass colorDetail_;
     ColorDetailPass sharpenUpscaled_;  // PushFPS: the same pass, sharpening only, on the enlarged picture
     // The texture the rest of the graph reads as "the NR result". Without the

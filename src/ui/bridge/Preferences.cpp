@@ -15,6 +15,7 @@
 #include "veyra/pipeline/PushOverlay.h"
 #include "veyra/pipeline/NisSettings.h"
 #include "veyra/pipeline/PushSharpen.h"
+#include "veyra/pipeline/PushPicture.h"
 #include "veyra/pipeline/PushEnhanceShape.h"
 #include "veyra/pushflow/PushFlow2.h"
 #include "veyra/engine/PushResponse.h"
@@ -255,7 +256,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         // PushFPS NVIDIA Image Scaling sharpness in percent (pipeline::setNisSharpness).
         {"nisSharpness", {0, 100}},
         // PushFPS fine sharpening of the picture in percent (pipeline::setPushSharpen), 0 = off.
-        {"pushSharpen", {0, 500}},
+        {"pushSharpen", {0, 100}},
         // PushFPS fine-tuning of AI picture enhancement (pipeline/PushEnhanceShape.h), whole percentages:
         // how much of the change is kept in the shadows, midtones and highlights and how far hues may
         // turn (100 = as the model made it), and the soft limits on brightening and darkening (0 = none).
@@ -343,7 +344,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    // 设置 → 外观 → 启动音乐 and the music button (Main.qml); unset = off in PushFPS.
                                    "introMusic", "exclusionOverlay",
                                    // PushFPS: on-screen latency readout, fullscreen on connect, window on top.
-                                   "pushLatencyOverlay", "pushHudStill", "pushCrosshairHold", "pushSubtitleHold", "pushVfgPerf", "pushHitchFill", "pushSharpenPaused", "pushKeepSmooth", "pushRecordAsk", "pushAutoFullscreen", "pushAlwaysOnTop", "pushSunset",
+                                   "pushLatencyOverlay", "pushHudStill", "pushCrosshairHold", "pushSubtitleHold", "pushVfgPerf", "pushHitchFill", "pushSharpenPaused", "pushSettingsWindowOpen", "pushKeepSmooth", "pushRecordAsk", "pushAutoFullscreen", "pushAlwaysOnTop", "pushSunset",
                                    // PushFPS ambient fill (engine/PushAmbient.h): the bars beside the picture.
                                    "pushAmbientFill",
                                    // PushFPS: the picture resized to the window with the fine path (engine/PushPresentScaling.h).
@@ -554,6 +555,17 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QJsonDocument doc = QJsonDocument::fromJson(v.toUtf8(), &error);
         if (error.error != QJsonParseError::NoError || !(doc.isObject() || doc.isArray())) return false;
         stored = v;
+    } else if (key == QLatin1String("pushPicture")) {
+        // PushFPS picture restoration (qml/Veyra/PushClear.js, pipeline/PushPicture.h): a small JSON object.
+        const QString v = value.toString();
+        QJsonParseError error{};
+        if (v.size() > 1024 || !QJsonDocument::fromJson(v.toUtf8(), &error).isObject() || error.error != QJsonParseError::NoError) return false;
+        stored = v;
+    } else if (key == QLatin1String("pushSettingsWindowRect")) {
+        // PushFPS settings window: where it was left, "x,y,width,height".
+        static const QRegularExpression rect(QStringLiteral("^-?\\d{1,5},-?\\d{1,5},\\d{3,5},\\d{3,5}$"));
+        if (!rect.match(value.toString()).hasMatch()) return false;
+        stored = value.toString();
     } else if (key == QLatin1String("pushQuickFolded")) {
         // PushFPS quick setup: which sections are folded (PushSection.qml), their ids with commas. Anything
         // that is not a section's id is dropped.
@@ -829,6 +841,19 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         sink::setPushAudioTrimMs(impl_->prefInt("pushAudioTrimMs", 0));   // read by the sound session; a change re-anchors it once
     else if (key == QLatin1String("nisSharpness"))
         pipeline::setNisSharpness(float(impl_->prefInt("nisSharpness", int(pipeline::kNisDefaultSharpness * 100))) / 100.0f);
+    else if (key == QLatin1String("pushPicture")) {   // live: read each frame
+        namespace picture = pipeline::picture;
+        const QJsonObject o = QJsonDocument::fromJson(impl_->prefs.value(QStringLiteral("pushPicture")).toString().toUtf8()).object();
+        picture::Settings s;
+        if (o.value(QLatin1String("on")).toBool()) {
+            for (int i = 0; i < picture::Count; ++i) s.value[size_t(i)] = float(o.value(QLatin1String(picture::kKeys[size_t(i)])).toDouble()) / 100.0f;
+            const QString look = o.value(QLatin1String("look")).toString();
+            s.style = look == QLatin1String("miami") ? picture::Style::Miami : look == QLatin1String("cinema") ? picture::Style::Cinema
+                    : look == QLatin1String("real") ? picture::Style::Real : picture::Style::None;
+            s.follow = o.value(QLatin1String("follow")).toBool();
+        }
+        picture::set(s);
+    }
     else if (key == QLatin1String("pushSharpen") || key == QLatin1String("pushSharpenPaused"))   // live: read each frame
         pipeline::setPushSharpen(impl_->prefBool("pushSharpenPaused", false) ? 0.0f : float(impl_->prefInt("pushSharpen", 0)) / 100.0f);
     else if (key == QLatin1String("magewellLowLatency")) source::magewell::setLowLatencyPreference(impl_->prefBool("magewellLowLatency", false));
@@ -980,7 +1005,7 @@ const QVariantMap& shortcutDefaults() {
                                {"gamePanel", "Home"}, {"gameExit", "Ctrl+Alt+Home"},
                                // PushFPS (4.5.3): actions a player wants without leaving full screen. The two with a key
                                // take keys nothing had; frame generation and AI picture enhancement start unbound.
-                               {"latencyOverlay", "F3"}, {"compareClip", "Shift+F8"}, {"fgToggle", ""}, {"enhanceToggle", ""}, {"sharpenToggle", "F5"},
+                               {"latencyOverlay", "F3"}, {"compareClip", "Shift+F8"}, {"fgToggle", ""}, {"enhanceToggle", ""}, {"sharpenToggle", "F5"}, {"settingsWindow", "F10"},
                                // PushFPS (4.5.6): PS5 voice chat's microphone. A function key, because those still reach
                                // PushFPS while the keyboard and mouse are handed to the console (ui/PushKbmCapture.h).
                                {"micMute", "F2"}};

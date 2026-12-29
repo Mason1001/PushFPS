@@ -4977,13 +4977,17 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     // Grading is fused into input conversion. Retain a genuinely ungraded
     // reference only when comparison requests it, then run the normal input.
     // A beauty node restoring faces needs the same ungraded picture this frame.
+    // PushFPS picture restoration (PushPicture.h): it changes the picture in place, so the reference a
+    // comparison shows is taken before it, as for the colour grade. SDR pictures only.
+    const auto pictureSettings=picture::get();
+    const bool pictureOn=pictureSettings.any()&&!desc_.hdrWorking();
     const bool beautyRestore=beautyNodesActive_&&beautyRestoreRequested();
     const bool beautyCopy=beautyOriginal_&&beautyRestore;
     bool ungradedReadyInSrc=false;
     if (retainReferences) {
         if (!ensureComparisonReferences()) retainReferences = false;
     }
-    if((colorGradeActive()||desc_.writesProtectedOutput()||subtitleHold_)&&(retainReferences||beautyCopy)){
+    if((colorGradeActive()||pictureOn||desc_.writesProtectedOutput()||subtitleHold_)&&(retainReferences||beautyCopy)){
         convertInput(false,srcRgba_.Get(),0);
         ungradedReadyInSrc=true;
         tracker_.transition(list,srcRgba_.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -5004,7 +5008,10 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     // PushFPS sharpening runs here when the picture keeps its size, and after super resolution
     // (sharpenUpscaled below) when it is enlarged: sharpened before, the upscaler softens it again.
     const bool sharpenAfterSr=workRgba_.Get()!=srcRgba_.Get()&&workW_>srcW_&&workH_>srcH_;
-    if(colorActive_)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking(),sharpenAfterSr?0.0f:pushSharpen());
+    // With the picture restoration on, texture, clarity and sharpening come after it (they would hide from its
+    // filters what an upscale did to the picture), wherever the picture is not enlarged in between.
+    const bool detailLater=pictureOn&&!desc_.nrBeforeSr&&workRgba_.Get()==srcRgba_.Get();
+    if(colorActive_&&!detailLater)(void)colorDetail_.run(list,tracker_,srcRgba_.Get(),desc_.color,desc_.hdrWorking(),sharpenAfterSr?0.0f:pushSharpen());
     if(additionalColorActiveCount_){
         for(size_t i=0;i<additionalColorInstances_.size();++i)if(auto& instance=additionalColorInstances_[i]){
             // additionalColorInstances_[i] is Color parameter i+1.
@@ -5904,7 +5911,14 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         tracker_.transition(list,workRgba_.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     };
     if(!desc_.nrBeforeSr&&!srDoneEarly&&!runSr())return false;
-    if(!desc_.nrBeforeSr)sharpenUpscaled();
+    if(!desc_.nrBeforeSr){
+        if(pictureOn){
+            (void)pushPicture_.run(list,tracker_,workRgba_.Get(),pictureSettings,reset);
+            if(colorActive_&&detailLater)(void)colorDetail_.run(list,tracker_,workRgba_.Get(),desc_.color,desc_.hdrWorking(),pushSharpen());
+            tracker_.transition(list,workRgba_.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        }
+        sharpenUpscaled();
+    }
     if(!desc_.splitNrAcrossSr()&&!runBoundaryColor(false))return false;
     if(desc_.nrBeforeSr&&retainReferences){
         tracker_.transition(list,workRgba_.Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -5915,7 +5929,7 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         // Comparison references belong to this real-frame lease. Avoid the two
         // full-frame copies when comparison is disabled.
         auto retain=[&](ID3D12Resource* src,ID3D12Resource* dst){tracker_.transition(list,src,D3D12_RESOURCE_STATE_COPY_SOURCE);tracker_.transition(list,dst,D3D12_RESOURCE_STATE_COPY_DEST);list->CopyResource(dst,src);tracker_.transition(list,dst,D3D12_RESOURCE_STATE_COMMON);tracker_.transition(list,src,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);};
-        if(!colorGradeActive()&&!desc_.writesProtectedOutput()&&!subtitleHold_)retain(srcRgba_.Get(),sourceReferences_[parity].Get());
+        if(!colorGradeActive()&&!pictureOn&&!desc_.writesProtectedOutput()&&!subtitleHold_)retain(srcRgba_.Get(),sourceReferences_[parity].Get());
         if(baseReferences_[parity].Get()!=sourceReferences_[parity].Get())retain(workRgba_.Get(),baseReferences_[parity].Get());
     }
 
@@ -7799,6 +7813,7 @@ void EnhanceGraph::shutdown()
     nrReusePass_.reset();
     colorDetail_.close();
     sharpenUpscaled_.close();
+    pushPicture_.close();
     chromaTex_.Reset();
     lumaTex_.Reset();
     upZeroMotion_.Reset();
