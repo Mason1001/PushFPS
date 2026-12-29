@@ -9,7 +9,9 @@
 //   farHaze       the veil over far things
 //   light         opens dark regions and keeps bright ones, region by region (an edge-keeping base)
 //   oled          deeper blacks, detail kept
-//   warmth        takes a yellow tint out of pale things; autoWhite the measured cast
+//   ripple        takes the waves and steps of an upscale out of lines and far, broken detail
+//   warmth        calms red, orange and yellow, never to grey; autoWhite takes the measured cast
+//   temperature   the whole picture cooler or warmer; pinks .. blues one colour less or more
 //   smartColour   more colour, but not for skin, sand, roads and what is strong already
 //   style*        a look: contrast, colour and a tint for the shadows and the lights
 #include "PushPicture.hlsli"
@@ -50,7 +52,30 @@ float restored(int2 p, float centre) {
     }
     // Never far outside its neighbours: no outlines.
     const float room = (hi - lo) * 0.25;
-    return clamp(centre + sum, lo - room, hi + room);
+    float to = lerp(centre, clamp(centre + sum, lo - room, hi + room), deblur);
+    [branch] if (ripple > 0.0) {
+        const float one = (s1 - s2) / (s1 + s2 + 1e-6);
+        // Broken up in every direction: what an upscale makes of far leaves and signs. Less of the
+        // sharpening there, or it draws the breaks.
+        to = lerp(to, centre, 0.55 * ripple * (1.0 - smoothstep(0.10, 0.35, one)) * smoothstep(0.012, 0.05, strength));
+        // Along a line (a wire, a pole, the edge of a sign) the picture hardly changes: its steps and
+        // waves are averaged out along it, never across it.
+        const float2 along = float2(-sin(angle), cos(angle));
+        float run = 0.0, weight = 0.0;
+        [unroll] for (int t = -2; t <= 2; ++t) {
+            if (t == 0) continue;
+            const float2 at = clamp(along * (t * 0.95) + 2.0, 0.0, 3.999);
+            const int2 i = int2(at); const float2 f = at - float2(i);
+            const int o = i.y * 5 + i.x;
+            const float w = abs(t) == 1 ? 1.0 : 0.6;
+            run += w * lerp(lerp(v[o], v[o + 1], f.x), lerp(v[o + 5], v[o + 6], f.x), f.y);
+            weight += w;
+        }
+        const float change = run / weight - centre;
+        const float limit = 0.30 * (hi - lo);
+        to += 0.75 * ripple * smoothstep(0.45, 0.8, one) * smoothstep(0.006, 0.02, strength) * clamp(change, -limit, limit);
+    }
+    return to;
 }
 
 [numthreads(8, 8, 1)]
@@ -60,11 +85,11 @@ void main(uint3 id : SV_DispatchThreadID) {
     // A dark scene (night, indoors) by itself: more light in the shadows, and nothing that reads the
     // colour of lamps as a tint or the dark as haze.
     const float dim = follow > 0.5 ? 1.0 - smoothstep(0.10, 0.22, cast[int2(3, 0)]) : 0.0;
-    const float haze = farHaze * (1.0 - dim), white = autoWhite * (1.0 - dim), yellowing = warmth * (1.0 - dim);
+    const float haze = farHaze * (1.0 - dim), white = autoWhite * (1.0 - dim);
     const float lift = light * (1.0 + 0.6 * dim);
     const float4 input = picture[p];
     float3 c = input.xyz;
-    [branch] if (deblur > 0.0) c.x += deblur * (restored(p, input.x) - input.x) * (1.0 - input.w);
+    [branch] if (deblur + ripple > 0.0) c.x += (restored(p, input.x) - input.x) * (1.0 - input.w);
     [branch] if (chromaFix > 0.0) {
         const int2 h = p / 2, last = int2((width + 1) / 2, (height + 1) / 2) - 1;
         float3 mean = 0.0, own[9];
@@ -137,12 +162,25 @@ void main(uint3 id : SV_DispatchThreadID) {
         const float2 take = found * lerp(0.8, 0.3, smoothstep(0.04, 0.11, length(found)));
         c.yz -= white * take * y * (1.0 - 0.6 * skin * smoothstep(0.10, 0.25, amount)) * (1.0 - smoothstep(0.25, 0.5, amount));
     }
-    if (yellowing > 0.0) {
-        // Yellow and pale: roads, walls, the air. Not skin, not gold, not neon.
-        const float yellow = smoothstep(0.55, 0.85, dot(way, float2(-0.985, 0.174)));
-        const float pale = 1.0 - smoothstep(0.22, 0.45, amount);
-        c.yz *= 1.0 - 0.75 * yellowing * yellow * pale * (1.0 - 0.7 * skin * smoothstep(0.12, 0.2, amount));
+    if (temperature != 0.0) {
+        // White lettering and the brightest lights stay white.
+        const float where = 1.0 - smoothstep(0.86, 0.98, y);
+        c.yz += temperature * float2(-0.075, 0.050) * y * where;
     }
+    // The six colours around the wheel, each going over into the next.
+    const float hue = atan2(c.z, c.y + 1e-6) * 57.29578;
+    const float turn = hue < 67.2 ? hue + 360.0 : hue;
+    const float at[7] = {67.2, 102.9, 138.4, 174.8, 229.7, 354.8, 427.2};
+    const float own[7] = {pinks, reds, oranges, yellows, greens, blues, pinks};
+    float chosen = 0.0;
+    [unroll] for (int h = 0; h < 6; ++h)
+        if (turn >= at[h] && turn <= at[h + 1]) chosen = lerp(own[h], own[h + 1], smoothstep(0.0, 1.0, (turn - at[h]) / (at[h + 1] - at[h])));
+    if (warmth > 0.0) {
+        // Red through yellow: at most half of the colour goes, so nothing turns grey. Skin keeps more.
+        const float hot = smoothstep(78.0, 100.0, turn) * (1.0 - smoothstep(180.0, 208.0, turn));
+        c.yz *= 1.0 - 0.5 * warmth * hot * (1.0 - 0.45 * skin * smoothstep(0.10, 0.2, amount) * (1.0 - smoothstep(0.35, 0.5, amount)));
+    }
+    c.yz *= 1.0 + chosen * (chosen < 0.0 ? 0.9 : 0.7);
     const float colour = smartColour * 0.65 * (1.0 - 0.95 * skin) * smoothstep(0.06, 0.20, amount)
         * (1.0 - smoothstep(0.45, 0.9, amount));
     c.yz *= 1.0 + colour + styleColour * smoothstep(0.02, 0.10, amount);

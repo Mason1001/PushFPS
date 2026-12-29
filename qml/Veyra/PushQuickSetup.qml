@@ -528,6 +528,7 @@ VGroup {
     property string fsrUpscalerVersion: ""
     readonly property string upscaleHint: {
         if (!quick.upscalePossible && !quick.upscaleOn) return Upscale.note(veyra.srBackendChoices, "6") || Support.reason(veyra, "sr")
+        if (quick.upscaleNeedless) return quick.upscaleOn ? qsTr("画面已经是屏幕分辨率：放大只会降低帧数，建议关闭") : qsTr("画面已经是屏幕分辨率，不需要放大")
         if (quick.upscaleOn) {
             if (quick.upscaleNow === "5" && quick.fsrUpscalerVersion.length > 0) return qsTr("正在使用 %1").arg("FSR " + quick.fsrUpscalerVersion)
             const name = Upscale.label(veyra.srBackendChoices, quick.upscaleNow)
@@ -582,13 +583,13 @@ VGroup {
         veyra.logUi("push-gta6", "one tap applied vfg=" + veyra.fgBackendName + " quality=" + veyra.vfgQuality)
     }
     // The settings found best for GTA 6 on a PS5 captured at 4K (compared on his own card and pictures):
-    // the picture as the console sends it, no upscaler and no AI enhancement in between, NVIDIA VFG on High
-    // to 60, restoration in its automatic mode, and texture, clarity and sharpening well under their ends.
+    // the picture as the console sends it, no upscaler and no AI enhancement in between, NVIDIA VFG on Medium
+    // to 60 (High takes 36 ms on this card and never ran, PushVfgLock.h), restoration in its automatic mode, and texture, clarity and sharpening well under their ends.
     function applyTuned() {
         veyra.setPreference("pushGameFps", 30)
         if ((veyra.fgBackendChoices || []).some(o => o && o.id === "vfg" && o.disabled !== true)) {
             if (veyra.fgBackendName !== "vfg") veyra.fgBackendName = "vfg"
-            veyra.vfgQuality = 2
+            veyra.vfgQuality = 1
         }
         veyra.setPreference("pushVfgPerf", false)
         if (quick.fgPossible) quick.applyTarget("60", 30)
@@ -604,8 +605,11 @@ VGroup {
         veyra.setPreference("pushPicture", Clear.text(Clear.withLook(Clear.withMode(Clear.read(veyra.preferences), "auto"), "none")))
         veyra.logUi("push-tuned", "tuned settings applied")
     }
+    // A picture as high as the screen has nothing to gain, and a 4K one costs an RTX 3060 Ti 35 ms a frame.
+    readonly property bool upscaleNeedless: Number(veyra.sourceHeight || 0) > 0 && quick.screenHigh > 0 && Number(veyra.sourceHeight) >= quick.screenHigh
     function setUpscale(on) {
         if (on) {
+            if (quick.upscaleNeedless) return
             const id = Upscale.method(veyra.srBackendChoices, quick.upscaleNow)
             if (id === "") return
             if (id !== quick.upscaleNow) veyra.videoSrQuality = veyra.srQualityFor(id, veyra.srTierOf(veyra.videoSrQuality))
@@ -1869,7 +1873,7 @@ VGroup {
             hint: quick.upscaleHint
             VSwitch {
                 objectName: "pushfps-upscale"
-                enabled: quick.upscalePossible || quick.upscaleOn
+                enabled: (quick.upscalePossible && !quick.upscaleNeedless) || quick.upscaleOn
                 opacity: enabled ? 1 : 0.4
                 checked: quick.upscaleOn
                 onToggled: checked => quick.setUpscale(checked)

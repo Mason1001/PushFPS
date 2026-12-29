@@ -2637,6 +2637,48 @@ void testPushPicture(Gpu& gpu) {
         const float r = at(now, 240, 50, 0), g = at(now, 240, 50, 1);
         check(ok && (r - g) / std::max(r, 0.01f) > 0.25f, "picture: at full strength every value is in range and a rose near white keeps its colour");
     }
+    // Colours one by one and the hot ones: grey is not touched, and calmed colours do not turn grey.
+    Settings tones;
+    tones.value[Warmth] = 1.0f;
+    check(draw(tones, true, now), "picture: calmer hot colours run");
+    const auto colourful = [&](const std::vector<float>& v) { return (at(v, 240, 50, 0) - at(v, 240, 50, 1)) / std::max(at(v, 240, 50, 0), 0.01f); };
+    const float calmed = colourful(now), was = colourful(before);
+    std::printf("INFO picture: rose colour %.3f -> %.3f calmed\n", was, calmed);
+    check(calmed > was * 0.4f && calmed < was * 1.01f && std::abs(at(now, 240, 160, 0) - at(now, 240, 160, 2)) < 0.004f, "picture: hot colours are calmed, never grey; grey stays grey");
+    tones.value[Warmth] = 0.0f; tones.value[Temperature] = -1.0f;
+    check(draw(tones, true, now) && at(now, 240, 160, 2) > at(now, 240, 160, 0) + 0.05f, "picture: cooler is bluer");
+    // A picture that moves four pixels a frame, with noise: joined with the frames before it is nearer
+    // to what it shows.
+    {
+        const auto shown = [](float x, float y) { return 0.5f + 0.2f * std::sin(0.21f * x + 0.05f * y) * std::cos(0.17f * y) + 0.12f * std::sin(0.0731f * x + 0.11f * y); };
+        Settings steady; steady.value[Stable] = 1.0f;
+        double noisy = 0, joined = 0;
+        for (uint32_t t = 0; t < 8; ++t) {
+            std::vector<uint8_t> moving(px.size());
+            noisy = joined = 0;
+            std::vector<float> truth(size_t(W) * H);
+            for (uint32_t y = 0; y < H; ++y) for (uint32_t x = 0; x < W; ++x) {
+                uint32_t n = (x * 1973u + y * 9277u + t * 26699u) | 1u;
+                n = (n << 13) ^ n; n = (n * (n * n * 15731u + 789221u) + 1376312589u) & 0x7fffffffu;
+                const float real = shown(float(x) + 4.0f * float(t), float(y)), grain = (float(n) / 1073741824.0f - 1.0f) * 6.0f / 255.0f;
+                truth[size_t(y) * W + x] = real;
+                auto* p = reinterpret_cast<uint16_t*>(moving.data() + (size_t(y) * W + x) * 8);
+                for (int k = 0; k < 3; ++k) p[k] = toHalf(linear(real + grain));
+                p[3] = toHalf(1.0f);
+                if (x >= 20 && y >= 20 && x < W - 20 && y < H - 20) noisy += double(grain) * grain;
+            }
+            px.swap(moving);
+            const bool ok = draw(steady, t == 0, now);
+            px.swap(moving);
+            check(ok, "picture: a moving frame");
+            if (!ok) return;
+            for (uint32_t y = 20; y < H - 20; ++y) for (uint32_t x = 20; x < W - 20; ++x) {
+                const double e = at(now, x, y, 0) - truth[size_t(y) * W + x]; joined += e * e;
+            }
+        }
+        std::printf("INFO picture: a moving picture's error, frames joined: %.3f of what it was\n", std::sqrt(joined / noisy));
+        check(joined < noisy * 0.85, "picture: frames of a moving picture are joined where they belong");
+    }
     // A picture that stands still: the same result again and again.
     std::vector<float> a, b;
     restore.value[Light] = 0.5f; restore.follow = true;

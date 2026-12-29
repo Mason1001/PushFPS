@@ -1,3 +1,4 @@
+#include "veyra/engine/PushVfgLock.h"
 #include "veyra/engine/PushResponse.h"
 #include "veyra/pushflow/PushFlowPredict.h"
 #include "veyra/engine/EngineController.h"
@@ -1998,6 +1999,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             LiveCapturePacer capturePacer;
             bool capturePacerActive=false;
             FgCostSettling vfgCostSettling;
+            PushVfgLock pushVfgLock;bool pushVfgLockSaid=false;uint64_t pushVfgLockFrom=0;   // PushVfgLock.h
             double vfgChosenFgMs=0,vfgFastFgMs=0,vfgMixedFgMs=0;uint64_t vfgFastPairs=0,vfgFastBudgetPairs=0,vfgMixedBudgetPairs=0,vfgChosenPairs=0;int64_t vfgChosenAt=0,nextVfgFastLog=0;
             // Why each capture FG pair ran or not (2.2.3 performance plan M2), session totals,
             // logged once a second as [fg-reasons]. Short = the pair spans < 3/4 of the nominal
@@ -3691,7 +3693,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         }
                         options=next;gd=nextDesc;transaction=true;pendingSettingsAck=true;reset=true;
                         clearFullTierBackoff();clearFgStepState();
-                        vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;
+                        vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;pushVfgLock.reset();pushVfgLockFrom=vfgChosenPairs;
                         lastPreviewFgMultiplier=options.fgMultiplier;
                         {
                             std::lock_guard lock(mutex_);
@@ -4686,7 +4688,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 const uint64_t fgCostExtent=graph?(uint64_t(graph->workWidth())<<32)|graph->workHeight():0;
                 const bool fgCostReset=fgBudgetRevision!=options.settings.revision||(hardFrameReset&&(fgCostExtent!=fgBudgetExtent||legacyRejectionHold));
                 if(fgCostReset||hardFrameReset){
-                    if(fgCostReset){fgBudget.reset();recentNominal.reset();phaseHysteresis.reset();vfgOverload.reset();vfgCostSettling.reset();vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;clearFullTierBackoff();clearFgStepState();++fgCostResets;}
+                    if(fgCostReset){fgBudget.reset();recentNominal.reset();phaseHysteresis.reset();vfgOverload.reset();vfgCostSettling.reset();vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;pushVfgLock.reset();pushVfgLockFrom=vfgChosenPairs;clearFullTierBackoff();clearFgStepState();++fgCostResets;}
                     else ++fgAnchorResets;
                     liveArrival.reset();pairLatency.reset();contentLagReserve.reset();lastContentLagReserve100ns=0;vblankNudge100ns=0;deadlineMargin.reset();fgRejectionHold.reset();resetDisplayLock();fgBudgetRevision=options.settings.revision;fgBudgetExtent=fgCostExtent;fileFgWarmGroups=0;displayFgGate.reset();
                 }
@@ -4754,7 +4756,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 if(previewFgMultiplier!=lastPreviewFgMultiplier){
                     lastPreviewFgMultiplier=previewFgMultiplier;
                     fgBudget.reset();recentNominal.reset();phaseHysteresis.reset();vfgOverload.reset();vfgCostSettling.reset();
-                    vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;
+                    vfgChosenFgMs=vfgFastFgMs=vfgMixedFgMs=0;vfgChosenAt=0;pushVfgLock.reset();pushVfgLockFrom=vfgChosenPairs;
                     clearFullTierBackoff();clearFgStepState();resetDisplayLock();
                 }
                 // Live output hint: the panel cannot show more than one new picture
@@ -5008,8 +5010,27 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         const auto targetPts=(warmingHistory&&!predictPair)?batch.b100ns:lastGenerated;
                         const auto now=host100ns();
                         const double elapsed=elapsedMs(processStart);
-                        const auto earliest=now+fgBudget.requiredDeadlineLead(now,elapsed,presentP95,warmingHistory,captureQueuedGpuMs);
-                        const bool held=vfgCostSettling.holding(now);
+                        auto earliest=now+fgBudget.requiredDeadlineLead(now,elapsed,presentP95,warmingHistory,captureQueuedGpuMs);
+                        // PushFPS (PushVfgLock.h): a chosen VFG model known to be far too slow is not tried again
+                        // and again; the pair is the faster model's, judged by that model's own time, and what the
+                        // chosen one cost holds nothing back.
+                        bool chosenLocked=false;
+                        if(options.settings.frameGenerationBackend==FrameGenerationBackend::Vfg&&options.settings.vfgAutoRegulate&&smoothAnchor&&
+                           previewFgMultiplier==2&&pairFgMultiplier==2&&!smoothPromoted3x&&!predictPair&&graph->vfgFastReady()){
+                            const double lockBase=fgBudget.baseCost(now).value_or(0),lockBlit=std::max(0.0,presentP95);
+                            chosenLocked=pushVfgLock.update(lockBase,vfgChosenFgMs,lockBlit,double(std::max<int64_t>(1,nominalPhaseInterval))/10000.0,vfgChosenPairs-pushVfgLockFrom);
+                            if(chosenLocked!=pushVfgLockSaid){
+                                pushVfgLockSaid=chosenLocked;
+                                veyra::log::info("vfg-lock",std::format("revision={} chosenLocked={} baseMs={:.2f} chosenFgMs={:.2f} fastFgMs={:.2f} intervalMs={:.2f}",
+                                    options.settings.revision,chosenLocked,lockBase,vfgChosenFgMs,vfgFastFgMs,double(nominalPhaseInterval)/10000.0));
+                            }
+                            if(chosenLocked&&!warmingHistory){
+                                const double fast=vfgFastFgMs>0.0?vfgFastFgMs:vfgChosenFgMs*0.40;
+                                const double done=std::clamp(elapsed,0.0,captureQueuedGpuMs+lockBase);
+                                earliest=now+int64_t(std::ceil((std::max(0.0,captureQueuedGpuMs+lockBase+fast-done)+lockBlit-10.0)*10000));
+                            }else if(warmingHistory)chosenLocked=false;
+                        }
+                        const bool held=!chosenLocked&&vfgCostSettling.holding(now);
                         // The first refresh of a still (A1) pairs the last new picture with its own
                         // hold 2.5-3 beats later: no motion to generate, and its midpoint is long
                         // past, so it would only push the learned phase up (review P2). Only that
@@ -5096,7 +5117,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                                 }
                             }
                         }else{
-                            admitted=!stretchedHold&&!held&&!fullTierCooling&&sustainable&&fgBudget.admitBy(deadline,earliest);
+                            admitted=!chosenLocked&&!stretchedHold&&!held&&!fullTierCooling&&sustainable&&fgBudget.admitBy(deadline,earliest);
                         }
                         if(observePhase&&!admitted&&!dryRun&&!fullTierCooling&&!precedingHalfRatePair)pairLatency.observe(now,neededPhase);
                         if(admitted&&!warmingHistory&&!historyReset){

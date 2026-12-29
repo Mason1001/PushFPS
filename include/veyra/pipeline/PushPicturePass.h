@@ -15,8 +15,8 @@ public:
 private:
     bool prepare(ID3D12Device* device, ID3D12Resource* target);
     bool views(ID3D12Device* device);
-    ComputePass low_, clean_, main_;
-    ComPtr<ID3D12Resource> half_, lowA_, lowB_, state_, picture_[2];
+    ComputePass low_, motion_, clean_, main_;
+    ComPtr<ID3D12Resource> half_, halfBefore_, moved_, movedBefore_, lowA_, lowB_, state_, picture_[2];
     ID3D12Resource* target_ = nullptr;
     uint32_t width_ = 0, height_ = 0, lowWidth_ = 0, lowHeight_ = 0;
     unsigned current_ = 0;

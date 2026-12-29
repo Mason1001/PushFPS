@@ -44,6 +44,12 @@ Item {
             tryVerify(function() { return control(quick, "pushfps-clear-light") !== null }, 3000)
             control(quick, "pushfps-clear-light").moved(20)
             compare(now().light, 20); compare(Clear.modeOf(now()), "")
+            // Colours and the warmth go both ways.
+            tryVerify(function() { return findChild(quick, "pushfps-clear-reds") !== null }, 3000)
+            compare(control(quick, "pushfps-clear-reds").from, -100)
+            control(quick, "pushfps-clear-reds").moved(-30)
+            control(quick, "pushfps-clear-temperature").moved(-20)
+            compare(now().reds, -30); compare(now().temperature, -20)
             // Off keeps the values.
             control(quick, "pushfps-clear").toggled(false)
             verify(!now().on); compare(now().light, 20)
@@ -56,6 +62,16 @@ Item {
             quick.applyTuned()
             compare(quick.sharpen, 35); compare(Clear.modeOf(now()), "auto"); verify(now().on)
             verify(!veyra.nrAnyEnabled); compare(veyra.preferences.pushVfgPerf, false)
+        }
+        function test_a_picture_as_large_as_the_screen_is_not_upscaled() {
+            const high = veyra.sourceHeight
+            veyra.srEnabled = false; veyra.sourceHeight = 2160; quick.screenHighOverride = 2160
+            verify(!control(quick, "pushfps-upscale").enabled)
+            quick.setUpscale(true); verify(!veyra.srEnabled)
+            veyra.srEnabled = true
+            verify(control(quick, "pushfps-upscale").enabled, "one left on can be switched off")
+            quick.setUpscale(false); verify(!veyra.srEnabled)
+            veyra.sourceHeight = high; quick.screenHighOverride = 0
         }
         function test_settings_window_holds_the_whole_panel() {
             const component = Qt.createComponent("../qml/Veyra/PushSettingsWindow.qml")

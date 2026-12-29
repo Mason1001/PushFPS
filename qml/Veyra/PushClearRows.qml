@@ -17,14 +17,41 @@ ColumnLayout {
         { id: "deblur", label: qsTr("去模糊"), hint: qsTr("还原主机放大造成的模糊，不加白边") },
         { id: "chroma", label: qsTr("色彩清晰度"), hint: qsTr("让霓虹、招牌和红色物体的边缘清楚") },
         { id: "clean", label: qsTr("干净的天空"), hint: qsTr("去掉天空和暗处的色带与噪点") },
-        { id: "stable", label: qsTr("稳定细节"), hint: qsTr("减少静止物体上的闪烁") },
+        { id: "stable", label: qsTr("稳定细节"), hint: qsTr("把每一帧和上一帧对齐后合在一起：远处不再闪烁，细节更多") },
+        { id: "ripple", label: qsTr("去波纹"), hint: qsTr("抹平远处电线、招牌和树叶上的波纹与锯齿") },
         { id: "far", label: qsTr("远景通透"), hint: qsTr("去掉远处建筑和树上的薄雾") },
         { id: "light", label: qsTr("智能光线"), hint: qsTr("提亮暗处，同时保留云和太阳的细节，不是 HDR") },
         { id: "colour", label: qsTr("智能色彩"), hint: qsTr("加强蓝、绿、粉和霓虹，不动皮肤和路面") },
-        { id: "warmth", label: qsTr("去黄"), hint: qsTr("去掉路面和空气的黄色，保留肤色") },
+        { id: "temperature", both: true, label: qsTr("冷暖"), hint: qsTr("向左更冷，向右更暖，白色文字不变") },
+        { id: "warmth", label: qsTr("降低热度"), hint: qsTr("减轻红、橙、黄，最多减一半，不会变灰") },
         { id: "white", label: qsTr("自动白平衡"), hint: qsTr("慢慢测量并去掉整体偏色，日落保持不变") },
         { id: "oled", label: qsTr("OLED 纯黑"), hint: qsTr("更深的黑色，暗部细节保留") }
     ]
+    // One colour less or more, the rest left alone.
+    readonly property var colours: [
+        { id: "reds", both: true, label: qsTr("红色") }, { id: "oranges", both: true, label: qsTr("橙色") },
+        { id: "yellows", both: true, label: qsTr("黄色") }, { id: "greens", both: true, label: qsTr("绿色") },
+        { id: "blues", both: true, label: qsTr("蓝色") }, { id: "pinks", both: true, label: qsTr("粉色") }
+    ]
+    component Part: VRow {
+        id: part
+        required property var modelData
+        Layout.fillWidth: true
+        objectName: "pushfps-clear-" + modelData.id + "-row"
+        label: modelData.label
+        hint: modelData.hint || ""
+        value: (modelData.both && clear.now[modelData.id] > 0 ? "+" : "") + clear.now[modelData.id] + "%"
+        VSlider {
+            objectName: "pushfps-clear-" + part.modelData.id
+            implicitWidth: 130
+            from: part.modelData.both ? -100 : 0; to: 100; stepSize: 5
+            valueFromModel: true
+            value: clear.now[part.modelData.id]
+            center: part.modelData.both === true; resettable: part.modelData.both === true; defaultValue: 0
+            live: false
+            onMoved: v => clear.save(Clear.withValue(clear.now, part.modelData.id, v))
+        }
+    }
     VRow {
         objectName: "pushfps-clear-row"
         label: qsTr("超清画质")
@@ -92,23 +119,18 @@ ColumnLayout {
         count: clear.parts.length
         Repeater {
             model: clear.parts
-            delegate: VRow {
-                required property var modelData
-                Layout.fillWidth: true
-                objectName: "pushfps-clear-" + modelData.id + "-row"
-                label: modelData.label
-                hint: modelData.hint
-                value: clear.now[modelData.id] + "%"
-                VSlider {
-                    objectName: "pushfps-clear-" + modelData.id
-                    implicitWidth: 130
-                    from: 0; to: 100; stepSize: 5
-                    valueFromModel: true
-                    value: clear.now[modelData.id]
-                    live: false
-                    onMoved: v => clear.save(Clear.withValue(clear.now, modelData.id, v))
-                }
-            }
+            delegate: Part {}
+        }
+    }
+    VSubGroup {
+        objectName: "pushfps-clear-colours"
+        Layout.fillWidth: true
+        visible: clear.now.on
+        label: qsTr("逐个颜色")
+        count: clear.colours.length
+        Repeater {
+            model: clear.colours
+            delegate: Part {}
         }
     }
     VRow {

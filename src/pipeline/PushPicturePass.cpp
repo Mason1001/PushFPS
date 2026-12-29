@@ -7,9 +7,9 @@ namespace veyra::pipeline {
 namespace {
 constexpr DXGI_FORMAT kPicture = DXGI_FORMAT_R16G16B16A16_FLOAT;
 constexpr DXGI_FORMAT kStatistics = DXGI_FORMAT_R32G32B32A32_FLOAT;   // a mean square needs the bits
-constexpr UINT kConstants = 24;
-// Heap places. low_: a source at every even place, its two targets after it (3 a set). clean_: 3 + 1 a set.
-constexpr UINT kLowSets = 5, kLowStep = 3, kCleanStep = 4, kMainStep = 5;
+constexpr UINT kConstants = 32;
+// Heap places. low_: a source at every even place, its two targets after it (3 a set). clean_: 4 + 1 a set.
+constexpr UINT kLowSets = 5, kLowStep = 3, kCleanStep = 5, kMainStep = 5;
 enum LowSet : UINT { TargetToHalf, HalfToState, HalfToA, AToB, BToA };
 }
 
@@ -24,14 +24,18 @@ bool PushPicturePass::prepare(ID3D12Device* device, ID3D12Resource* target)
     lowWidth_ = (width_ + 15) / 16;
     lowHeight_ = (height_ + 15) / 16;
     half_ = makeTexture(device, (width_ + 1) / 2, (height_ + 1) / 2, kPicture, true);
+    halfBefore_ = makeTexture(device, (width_ + 1) / 2, (height_ + 1) / 2, kPicture, true);
+    moved_ = makeTexture(device, lowWidth_, lowHeight_, kStatistics, true);
+    movedBefore_ = makeTexture(device, lowWidth_, lowHeight_, kStatistics, true);
     lowA_ = makeTexture(device, lowWidth_, lowHeight_, kStatistics, true);
     lowB_ = makeTexture(device, lowWidth_, lowHeight_, kStatistics, true);
     state_ = makeTexture(device, 8, 1, DXGI_FORMAT_R32_FLOAT, true);
     for (auto& p : picture_) p = makeTexture(device, width_, height_, kPicture, true);
-    if (!half_ || !lowA_ || !lowB_ || !state_ || !picture_[0] || !picture_[1]) { close(); return false; }
+    if (!half_ || !halfBefore_ || !moved_ || !movedBefore_ || !lowA_ || !lowB_ || !state_ || !picture_[0] || !picture_[1]) { close(); return false; }
     std::vector<uint8_t> cs;
     if (!low_.loadShader("PushPictureLow.dxil", cs) || !low_.create(device, cs, kLowSets * kLowStep, 1, 2, kConstants) ||
-        !clean_.loadShader("PushPictureClean.dxil", cs) || !clean_.create(device, cs, 2 * kCleanStep, 3, 1, kConstants) ||
+        !motion_.loadShader("PushPictureMotion.dxil", cs) || !motion_.create(device, cs, 4, 3, 1, kConstants) ||
+        !clean_.loadShader("PushPictureClean.dxil", cs) || !clean_.create(device, cs, 2 * kCleanStep, 4, 1, kConstants) ||
         !main_.loadShader("PushPicture.dxil", cs) || !main_.create(device, cs, 2 * kMainStep, 4, 1, kConstants)) { close(); return false; }
     target_ = target;
     if (!views(device)) { close(); return false; }
@@ -43,7 +47,7 @@ bool PushPicturePass::views(ID3D12Device* device)
 {
     // SRVs through a non-visible staging heap (GpuPassUtils.h driver note); UAVs direct, as elsewhere.
     DescriptorStager stager;
-    if (!stager.initialize(device, 24)) return false;
+    if (!stager.initialize(device, 32)) return false;
     auto srv = [&](ID3D12Resource* r, DXGI_FORMAT format, ID3D12DescriptorHeap* heap, UINT slot) {
         D3D12_SHADER_RESOURCE_VIEW_DESC d{};
         d.Format = format;
@@ -62,12 +66,17 @@ bool PushPicturePass::views(ID3D12Device* device)
     lowSet(HalfToA, half_.Get(), kPicture, lowA_.Get(), kStatistics);
     lowSet(AToB, lowA_.Get(), kStatistics, lowB_.Get(), kStatistics);
     lowSet(BToA, lowB_.Get(), kStatistics, lowA_.Get(), kStatistics);
+    srv(half_.Get(), kPicture, motion_.heap.Get(), 0);
+    srv(halfBefore_.Get(), kPicture, motion_.heap.Get(), 1);
+    srv(movedBefore_.Get(), kStatistics, motion_.heap.Get(), 2);
+    makeUav(device, moved_.Get(), kStatistics, cpuHandleOf(motion_, 3));
     for (UINT now = 0; now < 2; ++now) {
         const UINT c = now * kCleanStep, m = now * kMainStep;
         srv(target_, kPicture, clean_.heap.Get(), c);
         srv(half_.Get(), kPicture, clean_.heap.Get(), c + 1);
         srv(picture_[1 - now].Get(), kPicture, clean_.heap.Get(), c + 2);
-        makeUav(device, picture_[now].Get(), kPicture, cpuHandleOf(clean_, c + 3));
+        srv(moved_.Get(), kStatistics, clean_.heap.Get(), c + 3);
+        makeUav(device, picture_[now].Get(), kPicture, cpuHandleOf(clean_, c + 4));
         srv(picture_[now].Get(), kPicture, main_.heap.Get(), m);
         srv(half_.Get(), kPicture, main_.heap.Get(), m + 1);
         srv(lowB_.Get(), kStatistics, main_.heap.Get(), m + 2);
@@ -100,6 +109,8 @@ bool PushPicturePass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker
         c[12] = v[SmartColour]; c[13] = v[AutoWhite]; c[14] = v[Oled]; c[15] = v[Warmth];
         c[16] = look.contrast; c[17] = look.colour; c[18] = look.shadowCb; c[19] = look.shadowCr;
         c[20] = look.lightCb; c[21] = look.lightCr; c[22] = settings.follow ? 1.0f : 0.0f;
+        c[23] = v[Ripple]; c[24] = v[Pinks]; c[25] = v[Reds]; c[26] = v[Oranges]; c[27] = v[Yellows];
+        c[28] = v[Greens]; c[29] = v[Blues]; c[30] = v[Temperature];
         return c;
     };
     constexpr auto kRead = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -121,14 +132,25 @@ bool PushPicturePass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker
         low(5, BToA, lowB_.Get(), lowA_.Get(), lowWidth_, lowHeight_);
         low(6, AToB, lowA_.Get(), lowB_.Get(), lowWidth_, lowHeight_);
     }
+    const bool steady = v[Stable] > 0.0f;
+    if (steady) {
+        tracker.queueTransition(list, half_.Get(), kRead);
+        tracker.queueTransition(list, halfBefore_.Get(), kRead);
+        tracker.queueTransition(list, movedBefore_.Get(), kRead);
+        tracker.queueUavAccess(list, moved_.Get());
+        tracker.flushBarriers(list);
+        motion_.bind(list, constants(0), gpuHandleOf(motion_, 0).ptr, gpuHandleOf(motion_, 3).ptr);
+        list->Dispatch((lowWidth_ + 7) / 8, (lowHeight_ + 7) / 8, 1);
+    }
     ID3D12Resource* now = picture_[current_].Get();
     ID3D12Resource* before = picture_[1 - current_].Get();
     tracker.queueTransition(list, target, kRead);
     tracker.queueTransition(list, half_.Get(), kRead);
     tracker.queueTransition(list, before, kRead);
+    tracker.queueTransition(list, moved_.Get(), kRead);
     tracker.queueTransition(list, now, kWrite);
     tracker.flushBarriers(list);
-    clean_.bind(list, constants(0), gpuHandleOf(clean_, current_ * kCleanStep).ptr, gpuHandleOf(clean_, current_ * kCleanStep + 3).ptr);
+    clean_.bind(list, constants(0), gpuHandleOf(clean_, current_ * kCleanStep).ptr, gpuHandleOf(clean_, current_ * kCleanStep + 4).ptr);
     list->Dispatch((width_ + 7) / 8, (height_ + 7) / 8, 1);
     tracker.queueTransition(list, now, kRead);
     tracker.queueTransition(list, lowB_.Get(), kRead);
@@ -138,15 +160,25 @@ bool PushPicturePass::run(ID3D12GraphicsCommandList* list, StateTracker& tracker
     main_.bind(list, constants(0), gpuHandleOf(main_, current_ * kMainStep).ptr, gpuHandleOf(main_, current_ * kMainStep + 4).ptr);
     list->Dispatch((width_ + 7) / 8, (height_ + 7) / 8, 1);
     tracker.uavBarrier(list, target);
+    if (steady) {
+        // What the next frame's motion is looked for in.
+        tracker.queueTransition(list, half_.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE);
+        tracker.queueTransition(list, moved_.Get(), D3D12_RESOURCE_STATE_COPY_SOURCE);
+        tracker.queueTransition(list, halfBefore_.Get(), D3D12_RESOURCE_STATE_COPY_DEST);
+        tracker.queueTransition(list, movedBefore_.Get(), D3D12_RESOURCE_STATE_COPY_DEST);
+        tracker.flushBarriers(list);
+        list->CopyResource(halfBefore_.Get(), half_.Get());
+        list->CopyResource(movedBefore_.Get(), moved_.Get());
+    }
     current_ = 1 - current_;
-    history_ = true;
+    history_ = steady;   // switched on again, it starts afresh
     return true;
 }
 
 void PushPicturePass::close()
 {
-    low_ = {}; clean_ = {}; main_ = {};
-    half_.Reset(); lowA_.Reset(); lowB_.Reset(); state_.Reset();
+    low_ = {}; motion_ = {}; clean_ = {}; main_ = {};
+    half_.Reset(); halfBefore_.Reset(); moved_.Reset(); movedBefore_.Reset(); lowA_.Reset(); lowB_.Reset(); state_.Reset();
     for (auto& p : picture_) p.Reset();
     target_ = nullptr;
     width_ = height_ = lowWidth_ = lowHeight_ = 0;

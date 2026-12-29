@@ -13,23 +13,30 @@
 #include <mutex>
 
 namespace veyra::pipeline::picture {
-enum Value { Deblur, ChromaFix, FarHaze, Clean, Stable, Light, SmartColour, AutoWhite, Oled, Warmth, StyleStrength, Count };
+enum Value { Deblur, ChromaFix, FarHaze, Clean, Stable, Light, SmartColour, AutoWhite, Oled, Warmth, Ripple,
+             Pinks, Reds, Oranges, Yellows, Greens, Blues, Temperature, StyleStrength, Count };
 inline constexpr std::array<const char*, Count> kKeys{
-    "deblur", "chroma", "far", "clean", "stable", "light", "colour", "white", "oled", "warmth", "style"};
+    "deblur", "chroma", "far", "clean", "stable", "light", "colour", "white", "oled", "warmth", "ripple",
+    "pinks", "reds", "oranges", "yellows", "greens", "blues", "temperature", "style"};
+// From here to Temperature a value goes both ways, -1..1; every other one is 0..1.
+inline constexpr bool bothWays(int i) { return i >= Pinks && i <= Temperature; }
 enum class Style { None, Miami, Cinema, Real };
 
 struct Settings {
-    std::array<float, Count> value{};   // 0..1
+    std::array<float, Count> value{};   // 0..1, or -1..1 (bothWays)
     Style style = Style::None;
     bool follow = false;   // suited to a dark scene by itself (PushPicture.hlsl `dim`)
     bool operator==(const Settings&) const = default;
     bool any() const {
-        for (int i = 0; i < StyleStrength; ++i) if (value[size_t(i)] > 0.0f) return true;
+        for (int i = 0; i < StyleStrength; ++i) if (value[size_t(i)] != 0.0f) return true;
         return style != Style::None && value[StyleStrength] > 0.0f;
     }
 };
 inline Settings clean(Settings s) {
-    for (float& v : s.value) v = std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.0f;
+    for (int i = 0; i < Count; ++i) {
+        float& v = s.value[size_t(i)];
+        v = std::isfinite(v) ? std::clamp(v, bothWays(i) ? -1.0f : 0.0f, 1.0f) : 0.0f;
+    }
     return s;
 }
 // What a style is: contrast, colour, and the tint (Cb, Cr) of its shadows and of its lights.

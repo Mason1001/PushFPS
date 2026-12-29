@@ -7,7 +7,9 @@ cbuffer Params : register(b0) {
     float farHaze; float clean; float stable; float light;
     float smartColour; float autoWhite; float oled; float warmth;
     float styleContrast; float styleColour; float shadowCb; float shadowCr;
-    float lightCb; float lightCr; float follow; float pad1;   // follow: 1 = suited to a dark scene by itself
+    float lightCb; float lightCr; float follow; float ripple;   // follow: 1 = suited to a dark scene by itself
+    float pinks; float reds; float oranges; float yellows;   // -1..1: less or more of that colour
+    float greens; float blues; float temperature; float pad0; // temperature -1 (cooler) .. 1 (warmer)
 };
 
 float3 encode(float3 c) {
