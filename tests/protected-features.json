@@ -2693,7 +2693,7 @@
    "guards": [
     {
      "file": "src/source/ScreenCaptureSource.cpp",
-     "contains": "createCaptureItemOnSta(window,monitor,agileItem,createHr);"
+     "contains": "createHr=createCaptureItemOnSta(window,monitor,p.item);"
     }
    ],
    "needs_hardware": "Windows with a window whose capture item is refused on a multithreaded apartment"
